@@ -1,0 +1,28 @@
+# Local production-like stack:
+#   api        fraud-scoring REST API        http://localhost:8000/docs
+#   mlflow     tracking UI + model registry   http://localhost:5000  (basic auth)
+#   prometheus API metrics                    http://localhost:9090
+# Only localhost ports are published: nothing is reachable from the network.
+# Secrets come from .env (never committed): FRAUD_API_KEYS, FRAUD_PSEUDONYM_KEY, MLFLOW_ADMIN_PASSWORD, MLFLOW_FLASK_SECRET
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      FRAUD_API_KEYS: ${FRAUD_API_KEYS:?run scripts/make_env.py first}
+      FRAUD_PSEUDONYM_KEY: ${FRAUD_PSEUDONYM_KEY:?run scripts/make_env.py first}
+    volumes: ["predictions:/data"]
+    restart: unless-stopped
+  mlflow:
+    build: {context: monitoring, dockerfile: Dockerfile.mlflow}
+    ports: ["127.0.0.1:5000:5000"]
+    environment:
+      MLFLOW_ADMIN_PASSWORD: ${MLFLOW_ADMIN_PASSWORD:?run scripts/make_env.py first}
+      MLFLOW_FLASK_SERVER_SECRET_KEY: ${MLFLOW_FLASK_SECRET:?run scripts/make_env.py first}
+    volumes: ["./state:/state:ro"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+volumes:
+  predictions:

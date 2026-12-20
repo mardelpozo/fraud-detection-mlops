@@ -1,0 +1,38 @@
+# Continuous integration: every code change is linted, tested and the API image built.
+name: ci
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["data/**", "state/**", "reports/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: ruff check src tests scripts
+      - run: pytest -q
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: Build a throwaway model so the image can be built and smoke-tested
+        run: |
+          pip install -r requirements.txt
+          export PYTHONPATH=src
+          python -m fraudmlops.datasource init-history
+          python -m fraudmlops.pipeline bootstrap
+      - run: docker build -t fraud-api:ci .
+      - name: Smoke test the container over REST
+        run: |
+          read KEY HASH < <(PYTHONPATH=src python -c "from fraudmlops.security import new_key; print(*new_key())")
+          docker run -d --name api -p 8000:8000 -e FRAUD_API_KEYS="caseworker:$HASH" fraud-api:ci
+          python scripts/smoke_test.py --key="$KEY" --expect-version 1

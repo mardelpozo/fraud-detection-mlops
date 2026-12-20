@@ -1,0 +1,8 @@
+# full pipeline: training, MLflow tracking/registry, reports, tests
+-r requirements-serve.txt
+mlflow==3.18.2
+plotly==7.2.0
+kaleido==1.5.2
+httpx==0.29.0
+pytest==9.2.0
+ruff==0.17.8

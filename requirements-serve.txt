@@ -1,0 +1,11 @@
+# runtime dependencies of the API container (kept minimal)
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+mlflow-skinny==3.18.2
+skops==0.16.0
+scikit-learn==1.10.0
+pandas==3.1.2
+pyarrow==26.0.1
+numpy==2.5.5
+prometheus-client==0.27.0
+pydantic==2.14.4

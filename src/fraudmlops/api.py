@@ -1,0 +1,200 @@
+"""Model as a service: RESTful fraud-scoring API (task sheet step 4).
+
+FastAPI generates an OpenAPI 3 specification at /openapi.json and interactive
+docs at /docs, which is what makes the interface "standardised": the agency's
+application portal can generate a client from the spec.
+
+Endpoints
+  GET  /health              liveness + loaded model version (no auth, no data)
+  POST /v1/predict          one application  -> fraud probability     [caseworker]
+  POST /v1/predict/batch    up to 1,000 apps  -> probabilities        [caseworker]
+  GET  /v1/model            model card: version, training window, metrics [auditor]
+  POST /admin/reload        hot-swap to the newly exported champion  [admin]
+  GET  /metrics             Prometheus metrics (internal network only)
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+
+import mlflow
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request
+from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
+from pydantic import BaseModel, Field
+
+from .config import FEATURES, PATHS, risk_band
+from .security import pseudonymise, require
+
+
+def model_dir() -> Path:
+    return Path(os.environ.get("FRAUD_MODEL_DIR", PATHS.champion))
+
+
+def pred_log() -> Path:
+    return Path(os.environ.get("FRAUD_PRED_LOG", PATHS.root / "logs" / "predictions.db"))
+
+# ---------------------------------------------------------------- metrics
+REQS = Counter("fraud_api_requests_total", "API requests", ["endpoint", "status"])
+LAT = Histogram("fraud_api_latency_seconds", "Request latency", ["endpoint"],
+                buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5))
+SCORE = Histogram("fraud_score", "Distribution of returned fraud probabilities",
+                  buckets=(0.01, 0.02, 0.05, 0.1, 0.15, 0.25, 0.5, 0.75, 0.9, 1.0))
+BAND = Counter("fraud_risk_band_total", "Returned risk bands", ["band"])
+MODEL_VERSION = Gauge("fraud_model_version", "Version of the model being served")
+
+
+# ---------------------------------------------------------------- schemas
+class Application(BaseModel):
+    application_id: str = Field(..., max_length=64, examples=["APP-2027-000123"])
+    applicant_age: int = Field(..., ge=18, le=110)
+    household_size: int = Field(..., ge=1, le=20)
+    monthly_income: float = Field(..., ge=0, le=100_000)
+    requested_amount: float = Field(..., ge=0, le=100_000)
+    prior_applications_12m: int = Field(..., ge=0, le=100)
+    bank_account_age_months: int = Field(..., ge=0, le=1200)
+    address_tenure_months: int = Field(..., ge=0, le=1200)
+    documents_uploaded: int = Field(..., ge=0, le=50)
+    submission_hour: int = Field(..., ge=0, le=23)
+    device_shared_count: int = Field(..., ge=0, le=1000)
+    form_completion_seconds: int = Field(..., ge=0, le=86_400)
+    email_free_provider: bool
+    phone_verified: bool
+    employment_status: Literal["employed", "unemployed", "self_employed", "retired", "student"]
+    region: str = Field(..., max_length=8, examples=["R1"])
+    programme: Literal["housing", "childcare", "emergency", "business_startup"]
+
+
+class Prediction(BaseModel):
+    application_id: str
+    fraud_probability: float
+    risk_band: Literal["low", "medium", "high"]
+    model_version: int
+    request_id: str
+
+
+class Batch(BaseModel):
+    applications: list[Application] = Field(..., min_length=1, max_length=1000)
+
+
+# ---------------------------------------------------------------- model holder
+class ModelHolder:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.model = None
+        self.meta: dict = {}
+
+    def load(self) -> None:
+        model = mlflow.sklearn.load_model(str(model_dir()))
+        meta = json.loads((model_dir() / "metadata.json").read_text())
+        with self._lock:  # atomic swap: in-flight requests finish on the old model
+            self.model, self.meta = model, meta
+        MODEL_VERSION.set(meta["version"])
+
+    def score(self, rows: list[Application]) -> tuple[list[float], int]:
+        with self._lock:
+            model, version = self.model, self.meta["version"]
+        X = pd.DataFrame([r.model_dump() for r in rows])[FEATURES]
+        for c in ("email_free_provider", "phone_verified"):
+            X[c] = X[c].astype(int)
+        return model.predict_proba(X)[:, 1].tolist(), version
+
+
+HOLDER = ModelHolder()
+
+
+def _init_log() -> None:
+    pred_log().parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(pred_log()) as con:
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS predictions (request_id TEXT, ts TEXT, applicant TEXT,"
+            " model_version INTEGER, score REAL, band TEXT, latency_ms REAL)"
+        )
+
+
+def _log(rows: list[tuple]) -> None:
+    with sqlite3.connect(pred_log()) as con:
+        con.executemany("INSERT INTO predictions VALUES (?,?,?,?,?,?,?)", rows)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    HOLDER.load()
+    _init_log()
+    yield
+
+
+app = FastAPI(
+    title="Benefit-application fraud scoring",
+    version="1.0",
+    description="Returns the probability that an application is fraudulent. "
+    "Scores support caseworkers' review priorities; the model never rejects an application on its own.",
+    lifespan=lifespan,
+)
+app.mount("/metrics", make_asgi_app())
+
+
+@app.middleware("http")
+async def count_requests(request: Request, call_next):
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    path = request.url.path
+    if not path.startswith("/metrics"):
+        REQS.labels(path, str(response.status_code)).inc()
+        LAT.labels(path).observe(time.perf_counter() - t0)
+    return response
+
+
+def _predict(apps: list[Application]) -> list[Prediction]:
+    if HOLDER.model is None:
+        raise HTTPException(503, "model not loaded")
+    t0 = time.perf_counter()
+    probs, version = HOLDER.score(apps)
+    ms = (time.perf_counter() - t0) * 1000 / len(apps)
+    now = datetime.now(timezone.utc).isoformat()
+    out, log = [], []
+    for a, p in zip(apps, probs, strict=True):
+        rid, band = uuid.uuid4().hex, risk_band(p)
+        SCORE.observe(p)
+        BAND.labels(band).inc()
+        out.append(Prediction(application_id=a.application_id, fraud_probability=round(p, 4),
+                              risk_band=band, model_version=version, request_id=rid))
+        log.append((rid, now, pseudonymise(a.application_id), version, p, band, ms))
+    _log(log)
+    return out
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok" if HOLDER.model is not None else "loading",
+            "model_version": HOLDER.meta.get("version")}
+
+
+@app.post("/v1/predict", response_model=Prediction)
+def predict(application: Application, role: str = require("predict")):
+    return _predict([application])[0]
+
+
+@app.post("/v1/predict/batch", response_model=list[Prediction])
+def predict_batch(batch: Batch, role: str = require("predict")):
+    return _predict(batch.applications)
+
+
+@app.get("/v1/model")
+def model_card(role: str = require("read")):
+    return {"name": "fraud-detector", **HOLDER.meta}
+
+
+@app.post("/admin/reload")
+def reload_model(role: str = require("admin")):
+    old = HOLDER.meta.get("version")
+    HOLDER.load()
+    return {"previous_version": old, "model_version": HOLDER.meta["version"]}

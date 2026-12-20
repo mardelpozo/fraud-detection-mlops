@@ -1,0 +1,99 @@
+# The MLOps loop (task sheet step 6).
+# Triggers:
+#   - push of new application batches to data/incoming/  -> drift check on every new week
+#   - schedule: monthly                                    -> time-based retraining
+#   - manual (workflow_dispatch), optionally forcing a retrain
+# The pipeline decides per week whether to retrain (one month elapsed, data drift,
+# or a live-performance drop), gates the challenger, registers it in MLflow, and
+# the deploy job rebuilds the API image, proves it answers over REST, then publishes it.
+name: mlops-pipeline
+on:
+  push:
+    branches: [main]
+    paths: ["data/incoming/**"]
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      force_retrain:
+        description: "Retrain now even if no trigger fired"
+        type: boolean
+        default: false
+concurrency:
+  group: mlops-pipeline
+  cancel-in-progress: false
+permissions:
+  contents: write
+  packages: write
+env:
+  PYTHONPATH: src
+  IMAGE: ghcr.io/${{ github.repository_owner }}/fraud-api
+jobs:
+  monitor-and-retrain:
+    runs-on: ubuntu-latest
+    outputs:
+      model_changed: ${{ steps.pipeline.outputs.model_changed }}
+      champion_version: ${{ steps.pipeline.outputs.champion_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Drift check + retraining decision for every new weekly batch
+        id: pipeline
+        run: python -m fraudmlops.pipeline run
+      - name: Forced retrain (manual trigger)
+        if: ${{ inputs.force_retrain }}
+        run: |
+          python -m fraudmlops.pipeline retrain
+          echo "model_changed=true" >> "$GITHUB_OUTPUT"
+      - name: Monitoring report
+        continue-on-error: true
+        run: python -m fraudmlops.report
+      - name: Job summary
+        run: |
+          echo "### Pipeline run" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat reports/last_run.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Persist pipeline state (model registry, reference, prediction log)
+        run: |
+          git config user.name "mlops-bot"
+          git config user.email "mlops-bot@users.noreply.github.com"
+          git add state reports
+          git commit -m "pipeline: champion v${{ steps.pipeline.outputs.champion_version }} [skip ci]" || echo "nothing to commit"
+          git pull --rebase origin main
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-report-${{ github.run_number }}
+          path: reports/
+
+  deploy:
+    needs: monitor-and-retrain
+    if: needs.monitor-and-retrain.outputs.model_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install httpx==0.29.0
+      - name: Build image (code + champion model baked in)
+        run: |
+          V=${{ needs.monitor-and-retrain.outputs.champion_version }}
+          docker build -t "$IMAGE:v$V" -t "$IMAGE:latest" .
+      - name: Smoke test - is the re-implemented model reachable over REST?
+        run: |
+          V=${{ needs.monitor-and-retrain.outputs.champion_version }}
+          KEY=$(python -c "import secrets;print(secrets.token_urlsafe(32))")
+          HASH=$(printf %s "$KEY" | sha256sum | cut -d' ' -f1)
+          docker run -d --name api -p 8000:8000 -e FRAUD_API_KEYS="caseworker:$HASH" "$IMAGE:v$V"
+          python scripts/smoke_test.py --key="$KEY" --expect-version "$V"
+      - name: Publish image (only after the smoke test passed)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          V=${{ needs.monitor-and-retrain.outputs.champion_version }}
+          docker push "$IMAGE:v$V"
+          docker push "$IMAGE:latest"

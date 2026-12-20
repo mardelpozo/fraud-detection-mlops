@@ -1,0 +1,9 @@
+.git
+.venv
+data
+reports
+logs
+state/mlflow.db
+state/mlartifacts
+state/predictions
+tests
