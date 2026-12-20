@@ -35,6 +35,16 @@ def _layout(fig: go.Figure, title: str, h: int = 460) -> go.Figure:
     return fig
 
 
+def _slide_png(fig: go.Figure, path) -> None:
+    """Large-type variant for presentation slides (title lives on the slide)."""
+    f = go.Figure(fig)
+    f.update_layout(title=None, font=dict(size=27), width=1200, height=520, margin=dict(l=100, r=20, t=20, b=80),
+                    legend=dict(orientation="h", y=-0.3, x=0.0, font=dict(size=22)))
+    f.update_annotations(font_size=21)
+    f.update_traces(selector=dict(type="scatter", mode="markers"), marker_size=15)
+    f.write_image(path, scale=2)
+
+
 def weekly_performance() -> pd.DataFrame:
     """Live metrics per week for the deployed champion and a frozen v1."""
     frozen = mlflow.sklearn.load_model(str(BASELINE_DIR))
@@ -87,6 +97,7 @@ def build(out_dir=None) -> dict:
     _layout(fig, "Retraining keeps fraud detection effective as the world changes")
     fig.write_html(out / "fig_performance.html", include_plotlyjs="cdn")
     fig.write_image(out / "fig_performance.png", scale=2)
+    _slide_png(fig, out / "slide_performance.png")
 
     # --- Figure 2: drift monitor -------------------------------------------------------------
     fig2 = make_subplots(rows=1, cols=1)
@@ -105,6 +116,7 @@ def build(out_dir=None) -> dict:
     _layout(fig2, "Drift monitor: weekly batches vs. the champion's reference data")
     fig2.write_html(out / "fig_drift.html", include_plotlyjs="cdn")
     fig2.write_image(out / "fig_drift.png", scale=2)
+    _slide_png(fig2, out / "slide_drift.png")
 
     # --- summary numbers --------------------------------------------------------------------
     late = perf[perf["week"] >= 28]
