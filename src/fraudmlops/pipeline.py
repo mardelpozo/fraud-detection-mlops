@@ -3,9 +3,13 @@
 `bootstrap`  trains model v1 on the labelled history and makes it champion.
 `run`        processes every weekly batch in data/incoming that has not been
              processed yet, in order. Per week it:
+               0. gates the batch on the data contract and its manifest
+                  checksum; a broken batch is quarantined, never scored or
+                  trained on,
                1. scores the batch with the champion (prediction log),
                2. checks data drift (PSI) against the champion's reference,
-               3. measures live performance on the week whose outcomes just arrived,
+               3. measures live performance and the fairness monitor (FPR ratio
+                  by age group) on the week whose outcomes just arrived,
                4. retrains when a trigger fires:
                     - time:  >= 4 weeks (one month) since the last training, or
                     - drift: drift was flagged and labelled data from the
@@ -29,17 +33,22 @@ import numpy as np
 import pandas as pd
 from mlflow.tracking import MlflowClient
 
+from . import contract
 from . import model as M
-from .config import ID_COL, PATHS, POLICY, TARGET, WEEK_COL
+from .config import AGE_COL, FEATURES, ID_COL, PATHS, POLICY, TARGET, WEEK_COL
 from .drift import Reference, build_reference, check_drift
 from .policy import decide
 
 # Models are stored with skops (MLflow's safe default) instead of pickle, so a
 # tampered model file cannot execute code on load. Only the types below, which
-# scikit-learn's own HistGradientBoosting pipeline needs, are allow-listed.
+# the candidate scikit-learn pipelines need (skops.io.get_untrusted_types), are
+# allow-listed; anything else in a model file is refused on load.
 TRUSTED_TYPES = [
+    "fraudmlops.model.sentinels_to_nan",
     "functools.partial",
+    "numpy.dtype",
     "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
+    "sklearn.tree._tree.Tree",
     "sklearn.utils.validation.check_array",
 ]
 
@@ -83,12 +92,44 @@ def available_weeks() -> list[int]:
     return sorted(int(p.stem.split("_")[1]) for p in APPS_DIR.glob("week_*.parquet"))
 
 
+def _manifest_sha(path: Path) -> str | None:
+    if not PATHS.manifest.exists():
+        return None
+    return json.loads(PATHS.manifest.read_text()).get("derived", {}).get(str(path.relative_to(PATHS.root)))
+
+
+def gate(path: Path, outcomes: bool = False) -> list[str]:
+    """Data-contract + checksum gate for one weekly file (empty list = accepted)."""
+    from .ingest import sha256
+
+    errors = []
+    expected = _manifest_sha(path)
+    if expected and sha256(path) != expected:
+        errors.append("checksum differs from data/manifest.json")
+    try:
+        df = pd.read_parquet(path)
+    except Exception as e:  # unreadable file
+        return errors + [f"unreadable parquet: {type(e).__name__}"]
+    errors += contract.validate_outcomes(df) if outcomes else contract.validate(df)
+    return errors
+
+
+def quarantine(path: Path, errors: list[str]) -> Path:
+    """Move a broken batch out of the pipeline's way, with the reasons next to it."""
+    dest = PATHS.quarantine / path.parent.name / path.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(path), dest)
+    dest.with_suffix(".reason.json").write_text(json.dumps({"file": str(path.relative_to(PATHS.root)),
+                                                            "errors": errors}, indent=1))
+    return dest
+
+
 def labelled_data(through_week: int) -> pd.DataFrame:
     """History plus every incoming week whose outcomes have arrived."""
     frames = [pd.read_parquet(HISTORY)] if HISTORY.exists() else []
     for p in sorted(OUTCOMES_DIR.glob("week_*.parquet")):
         w = int(p.stem.split("_")[1])
-        if w > through_week:
+        if w > through_week or not week_file(APPS_DIR, w).exists():  # quarantined weeks are skipped
             continue
         apps = pd.read_parquet(week_file(APPS_DIR, w))
         frames.append(apps.merge(pd.read_parquet(p)[[ID_COL, TARGET]], on=ID_COL))
@@ -129,9 +170,10 @@ def train_and_maybe_promote(state: State, week: int, reason: str, client: Mlflow
 
     mlflow.set_experiment(EXP_TRAIN)
     with mlflow.start_run(run_name=f"week{week:02d}-{reason}") as run:
-        challenger = M.fit(M.build_gbm(), fit_part)
-        ch_metrics = M.evaluate(holdout[TARGET], M.predict_proba(challenger, holdout))
-        baseline = M.fit(M.build_logreg(), fit_part)
+        spec = M.selected_spec()
+        challenger = M.fit(M.build(spec), fit_part)
+        ch_metrics = M.evaluate(holdout[TARGET], M.predict_proba(challenger, holdout), M.age_of(holdout))
+        baseline = M.fit(M.build({"family": "logreg", "params": {}}), fit_part)
         lr_metrics = M.evaluate(holdout[TARGET], M.predict_proba(baseline, holdout))
 
         if PATHS.champion.exists():
@@ -147,7 +189,8 @@ def train_and_maybe_promote(state: State, week: int, reason: str, client: Mlflow
                 "train_rows": len(window),
                 "window_weeks": POLICY.train_window_weeks,
                 "label_delay_weeks": POLICY.label_delay_weeks,
-                "model": "HistGradientBoostingClassifier",
+                "model_family": spec["family"],
+                "model_params": json.dumps(spec.get("params", {})),
             }
         )
         mlflow.log_metrics({f"holdout_{k}": v for k, v in ch_metrics.items() if isinstance(v, float)})
@@ -165,24 +208,29 @@ def train_and_maybe_promote(state: State, week: int, reason: str, client: Mlflow
             "run_id": run.info.run_id,
         }
         if promoted:
-            final = M.fit(M.build_gbm(), window)  # refit on the full window incl. holdout
+            final = M.fit(M.build(spec), window)  # refit on the full window incl. holdout
             info = mlflow.sklearn.log_model(
                 sk_model=final,
                 name="model",
                 registered_model_name=POLICY.model_name,
                 skops_trusted_types=TRUSTED_TYPES,
-                input_example=window.drop(columns=[TARGET]).head(2)[M.FEATURES],
+                input_example=window.head(2)[FEATURES],
             )
             version = int(info.registered_model_version)
             client.set_registered_model_alias(POLICY.model_name, "champion", str(version))
             recent = window[window[WEEK_COL] > labelled_through - POLICY.reference_weeks]
-            ref = build_reference(recent, M.predict_proba(final, recent))
+            recent_scores = M.predict_proba(final, recent)
+            ref = build_reference(recent, recent_scores)
             REFERENCE_FILE.write_text(ref.to_json())
+            # operating thresholds: the riskiest 5 % / 15 % of recent applications
+            thresholds = {"alert_threshold": M.budget_threshold(recent_scores, POLICY.review_budget),
+                          "watch_threshold": M.budget_threshold(recent_scores, POLICY.watch_budget)}
             _export_champion(
                 final,
                 version,
                 {"trained_at_week": week, "train_weeks": f"{lo}..{labelled_through}",
-                 "trigger": reason, "holdout_pr_auc": ch_metrics["pr_auc"],
+                 "trigger": reason, "model_family": spec["family"], "holdout_pr_auc": ch_metrics["pr_auc"],
+                 "holdout_recall_at_fpr5": ch_metrics["recall_at_fpr5"], **thresholds,
                  "mlflow_run_id": run.info.run_id},
             )
             state.champion_version = version
@@ -197,12 +245,25 @@ def train_and_maybe_promote(state: State, week: int, reason: str, client: Mlflow
 # ----------------------------------------------------------------- weekly loop
 def process_week(state: State, w: int, client: MlflowClient) -> list[dict]:
     events: list[dict] = []
+    errors = gate(week_file(APPS_DIR, w))
+    if errors:
+        dest = quarantine(week_file(APPS_DIR, w), errors)
+        mlflow.set_experiment(EXP_MONITOR)
+        with mlflow.start_run(run_name=f"week{w:02d}-quarantine"):
+            mlflow.set_tags({"sim_week": w, "quarantined": True})
+            mlflow.log_dict({"errors": errors}, "contract_violations.json")
+        ev = {"week": w, "type": "quarantine", "file": str(dest.relative_to(PATHS.root)), "errors": errors}
+        state.events.append(ev)
+        state.processed_weeks.append(w)
+        state.save()
+        print(f"[week {w:02d}] QUARANTINED: {'; '.join(errors)}")
+        return [ev]
     batch = pd.read_parquet(week_file(APPS_DIR, w))
     champ = load_champion()
     scores = M.predict_proba(champ, batch)
 
     PRED_DIR.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame({ID_COL: batch[ID_COL], WEEK_COL: w, "score": scores,
+    pd.DataFrame({ID_COL: batch[ID_COL], WEEK_COL: w, AGE_COL: batch[AGE_COL], "score": scores,
                   "model_version": state.champion_version}).to_parquet(week_file(PRED_DIR, w), index=False)
 
     ref = Reference.from_json(REFERENCE_FILE.read_text())
@@ -211,9 +272,18 @@ def process_week(state: State, w: int, client: MlflowClient) -> list[dict]:
     # live performance on the week whose labels just arrived
     lw = w - POLICY.label_delay_weeks
     live = {}
-    if week_file(OUTCOMES_DIR, lw).exists() and week_file(PRED_DIR, lw).exists():
-        j = pd.read_parquet(week_file(PRED_DIR, lw)).merge(pd.read_parquet(week_file(OUTCOMES_DIR, lw)), on=ID_COL)
-        live = M.evaluate(j[TARGET], j["score"])
+    out_file = week_file(OUTCOMES_DIR, lw)
+    if out_file.exists():
+        out_errors = gate(out_file, outcomes=True)
+        if out_errors:
+            dest = quarantine(out_file, out_errors)
+            state.events.append({"week": lw, "type": "quarantine", "file": str(dest.relative_to(PATHS.root)),
+                                 "errors": out_errors})
+            print(f"[week {lw:02d}] outcomes QUARANTINED: {'; '.join(out_errors)}")
+    if out_file.exists() and week_file(PRED_DIR, lw).exists():
+        j = (pd.read_parquet(week_file(PRED_DIR, lw))
+             .merge(pd.read_parquet(out_file)[[ID_COL, TARGET]], on=ID_COL))
+        live = M.evaluate(j[TARGET], j["score"], j[AGE_COL])
 
     mlflow.set_experiment(EXP_MONITOR)
     with mlflow.start_run(run_name=f"week{w:02d}-monitor"):
@@ -232,6 +302,8 @@ def process_week(state: State, w: int, client: MlflowClient) -> list[dict]:
            "max_feature_psi": round(max(rep.feature_psi.values()), 4),
            "live_pr_auc": round(live["pr_auc"], 4) if live else None,
            "live_recall_at_budget": round(live["recall_at_budget"], 4) if live else None,
+           "live_recall_at_fpr5": round(live["recall_at_fpr5"], 4) if live else None,
+           "live_fpr_ratio_age": round(live["fpr_ratio_age"], 3) if live else None,
            "champion_version": state.champion_version}
     state.events.append(mon)
     events.append(mon)
@@ -261,7 +333,7 @@ def process_week(state: State, w: int, client: MlflowClient) -> list[dict]:
 
 
 def bootstrap() -> dict:
-    """Model v1: trained at the start of week 0 on the labelled history (weeks -26..-1)."""
+    """Model v1: trained at the start of week 0 on the labelled history (weeks -8..-1, BAF months 0-1)."""
     client = _setup_mlflow()
     state = State()
     ev = train_and_maybe_promote(state, 0, "bootstrap", client)
@@ -289,7 +361,8 @@ def run(max_weeks: int | None = None) -> dict:
         new_events += process_week(state, w, client)
     changed = state.champion_version != before
     summary = {"processed": todo, "model_changed": changed, "champion_version": state.champion_version,
-               "retrains": [e for e in new_events if e["type"] == "retrain"]}
+               "retrains": [e for e in new_events if e["type"] == "retrain"],
+               "quarantined": [e for e in new_events if e["type"] == "quarantine"]}
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:

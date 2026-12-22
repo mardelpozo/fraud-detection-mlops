@@ -55,14 +55,24 @@ jobs:
       - name: Job summary
         run: |
           echo "### Pipeline run" >> "$GITHUB_STEP_SUMMARY"
-          echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          cat reports/last_run.json >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - name: Persist pipeline state (model registry, reference, prediction log)
+          python - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          r = json.load(open("reports/last_run.json"))
+          print(f"Processed weeks: {r['processed']} · champion v{r['champion_version']} · model changed: {r['model_changed']}")
+          for e in r["retrains"]:
+              print(f"- week {e['week']}: retrain ({e['trigger']}), promoted={e['promoted']}, "
+                    f"challenger PR-AUC {e['challenger_pr_auc']} vs champion {e['champion_pr_auc']}")
+          for q in r["quarantined"]:
+              print(f"- :warning: week {q['week']} QUARANTINED ({q['file']}): {'; '.join(q['errors'])}")
+          PY
+      - name: Persist pipeline state (model registry, reference, prediction log, quarantine)
         run: |
           git config user.name "mlops-bot"
           git config user.email "mlops-bot@users.noreply.github.com"
-          git add state reports
+          # state/, reports/ and data/quarantine/ are git-ignored for local runs; the pipeline owns them here
+          git add -f state reports
+          git add -A data/incoming
+          if [ -d data/quarantine ]; then git add -f data/quarantine; fi
           git commit -m "pipeline: champion v${{ steps.pipeline.outputs.champion_version }} [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main
           git push

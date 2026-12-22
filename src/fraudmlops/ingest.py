@@ -117,7 +117,8 @@ def ingest(force: bool = False) -> dict:
         "ingested_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     save_manifest(m)
-    print(f"ingested {len(df):,} rows, {per_month.shape[0]} months; manifest -> {PATHS.manifest.relative_to(PATHS.root)}")
+    print(f"ingested {len(df):,} rows, {per_month.shape[0]} months; "
+          f"manifest -> {PATHS.manifest.relative_to(PATHS.root)}")
     return m
 
 

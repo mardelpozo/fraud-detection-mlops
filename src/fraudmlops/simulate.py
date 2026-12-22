@@ -5,7 +5,7 @@ Runs the same pipeline code GitHub Actions runs, month by month, against a
 live API server: after every promotion it hot-reloads the server and proves
 the new model answers over REST.
 
-  python -m fraudmlops.simulate            # fresh run from month 0 to 12
+  python -m fraudmlops.simulate            # fresh run from month 0 to 12 (needs `make data`)
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ SMOKE = [sys.executable, str(PATHS.root / "scripts" / "smoke_test.py")]
 
 
 def main() -> None:
-    for d in (PATHS.state, PATHS.root / "data" / "incoming", PATHS.root / "data" / "history", PATHS.reports,
+    for d in (PATHS.state, PATHS.incoming, PATHS.quarantine, PATHS.root / "data" / "history", PATHS.reports,
               PATHS.root / "logs"):
         shutil.rmtree(d, ignore_errors=True)
     datasource.init_history()

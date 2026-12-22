@@ -30,9 +30,11 @@ import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
-from .config import FEATURES, PATHS, risk_band
+from .config import BINARY, CATEGORICAL, FEATURES, PATHS, risk_band
+from .contract import RANGES
+from .samples import SAMPLE
 from .security import pseudonymise, require
 
 
@@ -75,24 +77,21 @@ MODEL_VERSION = Gauge("fraud_model_version", "Version of the model being served"
 
 
 # ---------------------------------------------------------------- schemas
-class Application(BaseModel):
-    application_id: str = Field(..., max_length=64, examples=["APP-2027-000123"])
-    applicant_age: int = Field(..., ge=18, le=110)
-    household_size: int = Field(..., ge=1, le=20)
-    monthly_income: float = Field(..., ge=0, le=100_000)
-    requested_amount: float = Field(..., ge=0, le=100_000)
-    prior_applications_12m: int = Field(..., ge=0, le=100)
-    bank_account_age_months: int = Field(..., ge=0, le=1200)
-    address_tenure_months: int = Field(..., ge=0, le=1200)
-    documents_uploaded: int = Field(..., ge=0, le=50)
-    submission_hour: int = Field(..., ge=0, le=23)
-    device_shared_count: int = Field(..., ge=0, le=1000)
-    form_completion_seconds: int = Field(..., ge=0, le=86_400)
-    email_free_provider: bool
-    phone_verified: bool
-    employment_status: Literal["employed", "unemployed", "self_employed", "retired", "student"]
-    region: str = Field(..., max_length=8, examples=["R1"])
-    programme: Literal["housing", "childcare", "emergency", "business_startup"]
+# The request schema is generated from the data contract (contract.RANGES), so
+# the API and the pipeline's batch gate enforce the same ranges. BAF sentinels
+# (-1 = missing) are valid inputs. Categorical fields accept unseen values on
+# purpose: a new channel or OS is drift for the monitor to catch, not a reason
+# to reject a citizen's application.
+_fields: dict = {"application_id": (str, Field(..., max_length=64, examples=["APP-2027-000123"]))}
+for _c, (_lo, _hi) in RANGES.items():
+    _fields[_c] = (float, Field(..., ge=_lo, le=_hi, examples=[SAMPLE[_c]]))
+for _c in BINARY:
+    _fields[_c] = (int, Field(..., ge=0, le=1, examples=[SAMPLE[_c]]))
+for _c in CATEGORICAL:
+    _fields[_c] = (str, Field(..., min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_\-]+$",
+                              examples=[SAMPLE[_c]]))
+Application = create_model("Application", **_fields)
+Application.__doc__ = "One bank-account / benefit application in the BAF schema (sentinel -1 = missing)."
 
 
 class Prediction(BaseModel):
@@ -121,13 +120,11 @@ class ModelHolder:
             self.model, self.meta = model, meta
         MODEL_VERSION.set(meta["version"])
 
-    def score(self, rows: list[Application]) -> tuple[list[float], int]:
+    def score(self, rows: list) -> tuple[list[float], int, dict]:
         with self._lock:
-            model, version = self.model, self.meta["version"]
+            model, meta = self.model, self.meta
         X = pd.DataFrame([r.model_dump() for r in rows])[FEATURES]
-        for c in ("email_free_provider", "phone_verified"):
-            X[c] = X[c].astype(int)
-        return model.predict_proba(X)[:, 1].tolist(), version
+        return model.predict_proba(X)[:, 1].tolist(), meta["version"], meta
 
 
 HOLDER = ModelHolder()
@@ -158,10 +155,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Benefit-application fraud scoring",
-    version="1.0",
-    description="Returns the probability that an application is fraudulent. "
-    "Scores support caseworkers' review priorities; the model never rejects an application on its own.",
+    title="Application fraud scoring",
+    version="2.0",
+    description="Returns the probability that an application is fraudulent, and a risk band: "
+    "'high' = the riskiest 5 % of applications (the review budget), 'medium' = the next 10 %. "
+    "Scores set reviewers' priorities; the model never rejects an application on its own.",
     lifespan=lifespan,
 )
 app.mount("/metrics", make_asgi_app())
@@ -178,16 +176,17 @@ async def count_requests(request: Request, call_next):
     return response
 
 
-def _predict(apps: list[Application]) -> list[Prediction]:
+def _predict(apps: list) -> list[Prediction]:
     if HOLDER.model is None:
         raise HTTPException(503, "model not loaded")
     t0 = time.perf_counter()
-    probs, version = HOLDER.score(apps)
+    probs, version, meta = HOLDER.score(apps)
+    alert, watch = meta.get("alert_threshold", 0.5), meta.get("watch_threshold", 0.15)
     ms = (time.perf_counter() - t0) * 1000 / len(apps)
     now = datetime.now(timezone.utc).isoformat()
     out, log = [], []
     for a, p in zip(apps, probs, strict=True):
-        rid, band = uuid.uuid4().hex, risk_band(p)
+        rid, band = uuid.uuid4().hex, risk_band(p, alert, watch)
         SCORE.observe(p)
         BAND.labels(band).inc()
         out.append(Prediction(application_id=a.application_id, fraud_probability=round(p, 4),

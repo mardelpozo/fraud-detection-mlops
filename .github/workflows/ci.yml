@@ -35,12 +35,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip}
-      - name: Build a throwaway model so the image can be built and smoke-tested
+      - name: Train model v1 from the committed history so the image can be built and smoke-tested
         run: |
           pip install -r requirements.txt
-          export PYTHONPATH=src
-          python -m fraudmlops.datasource init-history
-          python -m fraudmlops.pipeline bootstrap
+          PYTHONPATH=src python -m fraudmlops.pipeline bootstrap
       - run: docker build -t fraud-api:ci .
       - name: Smoke test the container over REST
         run: |
