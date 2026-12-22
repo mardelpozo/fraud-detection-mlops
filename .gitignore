@@ -10,3 +10,12 @@ cdk.out/
 .aws-smoke-key
 node_modules/
 .aws-keys.json
+data/raw/
+# local artefacts (CI commits state/ and reports/ explicitly with `git add -f`)
+state/
+reports/
+mlflow/
+data/quarantine/
+.claude/
+.ipynb_checkpoints/
+docs/SPEC.md

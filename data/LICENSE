@@ -1,0 +1,24 @@
+Data in this directory (data/history/, data/incoming/, and anything derived from them)
+
+These files are derived from the Bank Account Fraud (BAF) Dataset Suite,
+Base variant, by Feedzai:
+
+  Jesus, S., Pombal, J., Alves, D., Cruz, A., Saleiro, P., Ribeiro, R. P.,
+  Gama, J., & Bizarro, P. (2022). Turning the Tables: Biased, Imbalanced,
+  Dynamic Tabular Datasets for ML Evaluation. Advances in Neural Information
+  Processing Systems 35 (NeurIPS 2022), Datasets and Benchmarks Track.
+  arXiv:2211.13358. Source: https://www.kaggle.com/datasets/sgpjesus/bank-account-fraud-dataset-neurips-2022 (version 2)
+
+The original work is licensed under Creative Commons Attribution-
+NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0):
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Changes made (see docs/DATA_CARD.md and src/fraudmlops/baf.py,
+src/fraudmlops/drift_injection.py): uniform seeded 25 % subsample per month,
+device_fraud_count dropped (constant), split of each month into four weekly
+batches, synthetic application identifiers, float32 storage, and for releases
+7-12 a bootstrap of month 7 with controlled dataset-shift injections.
+
+These derived files are redistributed under the same licence, CC BY-NC-SA 4.0,
+for non-commercial academic use only. The raw Base.csv is not redistributed:
+`make data` downloads it from Kaggle.
