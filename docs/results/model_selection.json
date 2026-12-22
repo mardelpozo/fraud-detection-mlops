@@ -1,0 +1,46 @@
+{
+ "selected": {
+  "family": "hgb",
+  "params": {
+   "learning_rate": 0.03,
+   "max_leaf_nodes": 15,
+   "min_samples_leaf": 100,
+   "l2_regularization": 3.0
+  },
+  "key": "hgb_tuned",
+  "why": "simplest candidate not significantly worse than the best (Gradient boosting (tuned)): paired bootstrap difference in recall@5%FPR +0.000 [+0.000, +0.000]",
+  "selected_by": "python -m fraudmlops.select"
+ },
+ "best": "hgb_tuned",
+ "verdicts": {
+  "H1": {
+   "supported": true,
+   "detail": "best tree (hgb_tuned) minus logistic regression, recall@5%FPR: +0.033 [+0.013, +0.052] (paired bootstrap)"
+  },
+  "H2": {
+   "supported": false,
+   "detail": "frozen model, recall@5%FPR month 7 minus month 2: +0.044 [+0.008, +0.081]; month 2 0.529, month 7 0.573"
+  },
+  "H3": {
+   "supported": true,
+   "detail": "FPR(age>=50)/FPR(age<50) = 3.82 [3.67, 4.02] at the 5 % alert budget"
+  }
+ },
+ "h3": {
+  "fpr_ratio_age": 3.8236204816371457,
+  "ci": [
+   3.669984615397519,
+   4.018969838121994
+  ]
+ },
+ "validation": {
+  "train_months": [
+   0,
+   1
+  ],
+  "validation_month": 2,
+  "n_val": 136979,
+  "frauds_val": 1198,
+  "bootstrap": 1000
+ }
+}

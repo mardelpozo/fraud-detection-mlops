@@ -1,0 +1,12 @@
+{
+ "family": "hgb",
+ "params": {
+  "learning_rate": 0.03,
+  "max_leaf_nodes": 15,
+  "min_samples_leaf": 100,
+  "l2_regularization": 3.0
+ },
+ "key": "hgb_tuned",
+ "why": "simplest candidate not significantly worse than the best (Gradient boosting (tuned)): paired bootstrap difference in recall@5%FPR +0.000 [+0.000, +0.000]",
+ "selected_by": "python -m fraudmlops.select"
+}

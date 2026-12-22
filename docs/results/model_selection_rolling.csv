@@ -1,0 +1,6 @@
+key,model,recall_at_fpr5,pr_auc
+prior,Prior baseline,0.05,0.009222451900143107
+logreg,Logistic regression,0.5402298850574713,0.1355980691598158
+hgb_default,Gradient boosting (defaults),0.5610632183908046,0.14720917306980744
+rf,Random forest,0.521551724137931,0.1334508515129585
+hgb_tuned,Gradient boosting (tuned),0.5639367816091954,0.15587050167972188
