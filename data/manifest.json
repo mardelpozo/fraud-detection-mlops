@@ -1,0 +1,160 @@
+{
+ "source": {
+  "name": "Bank Account Fraud Dataset Suite (NeurIPS 2022), Base variant",
+  "url": "https://www.kaggle.com/datasets/sgpjesus/bank-account-fraud-dataset-neurips-2022/versions/2",
+  "kaggle_dataset": "sgpjesus/bank-account-fraud-dataset-neurips-2022",
+  "kaggle_version": 2,
+  "file": "Base.csv",
+  "licence": "CC BY-NC-SA 4.0",
+  "citation": "Jesus, S., Pombal, J., Alves, D., Cruz, A., Saleiro, P., Ribeiro, R. P., Gama, J., & Bizarro, P. (2022). Turning the Tables: Biased, Imbalanced, Dynamic Tabular Datasets for ML Evaluation. NeurIPS 2022 Datasets and Benchmarks. arXiv:2211.13358"
+ },
+ "raw": {
+  "csv_sha256": "7bf10a37ce07e72e14c1b09e5efee3d27261baff4facc7da767b0474dcf9b809",
+  "csv_bytes": 213427735,
+  "parquet_sha256": "4fdf1082cc969e38fd65c4f2c51d6fdce3e8b713d6148f9d7ffa420afebbeb37",
+  "rows": 1000000,
+  "columns": 31,
+  "dropped_columns": [
+   "device_fraud_count"
+  ],
+  "per_month": {
+   "0": {
+    "rows": 132440,
+    "fraud_rate": 0.01133
+   },
+   "1": {
+    "rows": 127620,
+    "fraud_rate": 0.00939
+   },
+   "2": {
+    "rows": 136979,
+    "fraud_rate": 0.00875
+   },
+   "3": {
+    "rows": 150936,
+    "fraud_rate": 0.00922
+   },
+   "4": {
+    "rows": 127691,
+    "fraud_rate": 0.01137
+   },
+   "5": {
+    "rows": 119323,
+    "fraud_rate": 0.01183
+   },
+   "6": {
+    "rows": 108168,
+    "fraud_rate": 0.01341
+   },
+   "7": {
+    "rows": 96843,
+    "fraud_rate": 0.01475
+   }
+  },
+  "ingested_at": "2026-12-22T19:32:04+00:00"
+ },
+ "derived": {
+  "data/history/history.parquet": "517c6bd4d25de519fe8120541912cc627cb231ef6f914896cf59b343f5a75ae7",
+  "data/incoming/applications/week_000.parquet": "02aa406735d77cc541d8a5a2add7518eaf4777f1e5c97f418ab69296ef3a34b1",
+  "data/incoming/applications/week_001.parquet": "5f248f9db54ba33ec4702657413a88a800a7e0aac924e492616c41bbce0fb4ca",
+  "data/incoming/applications/week_002.parquet": "8e010645f82c933b6de4003c804459ab10041e08aa428c2adb200963091c8bb2",
+  "data/incoming/applications/week_003.parquet": "97600fb811c920a84e5b5d778e1f32a8dcf777b2d4c8ceb8ac7f96b14f1e5774",
+  "data/incoming/applications/week_004.parquet": "9298646ff871d72c63174a508cf34f1ae11368800e7c4d1b30fc96d526848975",
+  "data/incoming/applications/week_005.parquet": "7749e95ac8e47593937789a803e6f3a094b62cf8b618e0222b26c6fd7cfa1cc7",
+  "data/incoming/applications/week_006.parquet": "3f94d858e1ad1ea00d27ecb6ab658299e1cf8581c5fa04f16d5831570de455f7",
+  "data/incoming/applications/week_007.parquet": "c90d56e0c9095f0f6ca72ba4288406782ec08ff15f3f19d2c9966a419bbddb44",
+  "data/incoming/applications/week_008.parquet": "ee47c602c10dbca2d28372d7a917d8b42595b6c2b9bbca4da13446f94663dd39",
+  "data/incoming/applications/week_009.parquet": "cb4d691613dd9c0eebfb3ba504a92e59de39719518501f42c75a3a45f41e0c2a",
+  "data/incoming/applications/week_010.parquet": "cc9fe19c5c64a7a02c220145f3f9136e8c6f56940739e6d5af97fcdd7601deb8",
+  "data/incoming/applications/week_011.parquet": "f659cd2d692f365006e4bb5a98d79317150adec335ea8ec3641d368117050a7e",
+  "data/incoming/applications/week_012.parquet": "9d169df918c2c583735463e0a89a7cd0e097a918d7430438e2f365ed1bbd23f4",
+  "data/incoming/applications/week_013.parquet": "0964bdaa21a45fd1aab3a365257b48c6ec13279cdff5946cd0b710459f2dc1cc",
+  "data/incoming/applications/week_014.parquet": "f78b0e4bdf217e025f46f228ffd95054ce001f3d954bde30d969b895a45621f4",
+  "data/incoming/applications/week_015.parquet": "a39f4651cc0381746b4ba15bef49c8b395df478c66caed79ad5b753a9752f2a7",
+  "data/incoming/applications/week_016.parquet": "ed92a20b66caec2b90a48436d53e0f232f55e21daeb59234589711b07581a18d",
+  "data/incoming/applications/week_017.parquet": "d293dbc2dac1b757f2d6af4d41dd55151d33bcb833d419e84c78c07f4eaa0ff9",
+  "data/incoming/applications/week_018.parquet": "72b486676fa72d46aa2a1dc5442201b6c3bdfd8ad1fe13177bcb2e4fe7b879d5",
+  "data/incoming/applications/week_019.parquet": "bf28f52dd0c553e8256a9f04b1bbebc086e11cb3c5d1555a4ff54230d74b8eba",
+  "data/incoming/applications/week_020.parquet": "952deb34473ae49790caf965534a08dd3ba11938a78c277003a5143e1946843e",
+  "data/incoming/applications/week_021.parquet": "10f59af754051e37b2347c07189f07abf4e53bc5ec25d2cd6b39288d6bdac5a0",
+  "data/incoming/applications/week_022.parquet": "d42256a7a8934c6a21bec9bb640e976eddaa273e6cf0dceb57720b99d03a58e5",
+  "data/incoming/applications/week_023.parquet": "5344974a40b174cffa061ef246146a4caebb15272c8dbb199c0c74d27fea52ae",
+  "data/incoming/applications/week_024.parquet": "b0dddede07bd63252f2ead247dd3eb28e483b09670e3274432ef5e47d095153d",
+  "data/incoming/applications/week_025.parquet": "3e84ca226eb83702fb0cd3229769bd7a637c6768a114569117e142cb3f881c46",
+  "data/incoming/applications/week_026.parquet": "3faa18d090e6bf1378c3b931d7b3cfa361437d79d8d34bf4a02f95fb7c218f78",
+  "data/incoming/applications/week_027.parquet": "fbdd47d76f99cfb6d3252b1573b7860a96e83ff1620621ab09c1f405a7ab0e8c",
+  "data/incoming/applications/week_028.parquet": "d4b0ec0f6166ff9bd1ed274940a7e93df56a917aa504e919055b199a73c4dd6e",
+  "data/incoming/applications/week_029.parquet": "b63129fab4418ea7064344d5e4c40a24f3325ecbd51947ac1c5cc18500446381",
+  "data/incoming/applications/week_030.parquet": "90330123295e7e9ee4648b37b2869082c26b263af1035a87ce4a8271726e3cbd",
+  "data/incoming/applications/week_031.parquet": "cc21b1901b449906ec9953c23a8eeb53a76aeef86a476a1737493a549d863b8e",
+  "data/incoming/applications/week_032.parquet": "976f149a3871a22d3f1de51be7102a361db8cc48cd048e8c7f592b578fe9893a",
+  "data/incoming/applications/week_033.parquet": "7278507d5b5681fdfd93584ffaaf2a46737cf7eac275746aca430591eed860d6",
+  "data/incoming/applications/week_034.parquet": "6126988cea28f453349e5e1afbb73121bc1c028241fd2dc963f86fa121e1be4b",
+  "data/incoming/applications/week_035.parquet": "5c3589d0ee341c8bdb274a4c56c298345f4295e454d7b795ae8c4428d5955d0a",
+  "data/incoming/applications/week_036.parquet": "a45d22584a95805cdf5645bcf97f2c0560c754dcaf8b9d16ec213b03ecc32a9c",
+  "data/incoming/applications/week_037.parquet": "b7d045bd0762263931491db899045da6c784004b42c00b18adc53cb6f04a6a76",
+  "data/incoming/applications/week_038.parquet": "fd58ff62ea952af402effde35d03c72f3f4856d73e06e297b2cb4ca8f6f74759",
+  "data/incoming/applications/week_039.parquet": "002f1019805d0b1f3038fe2d1839b1d03457b8bf195e476e7974622f0f5929f2",
+  "data/incoming/applications/week_040.parquet": "246ce4b130f8a2d984deb8fcddff08ab6ffd81ad295fb5085a9419a6098e99b7",
+  "data/incoming/applications/week_041.parquet": "494715bee4c77b032594ae983901b139b4278092a65951e1419960239538d972",
+  "data/incoming/applications/week_042.parquet": "54686136f13f8f8f675720f00398322482695e731d3290a9ac18ad30505586d5",
+  "data/incoming/applications/week_043.parquet": "de0c2175134db103a583475edb78701847c04d00ab22f90546c36782ddd28eda",
+  "data/incoming/applications/week_044.parquet": "f0cda2201b3d9747494302f8be3b85fddf6827d68f57d392875c66d3ca48ce87",
+  "data/incoming/applications/week_045.parquet": "b7169a22e5e42d5eb5e0a06ef601ab39277f9fb2f4b59375dc057037957fc2ae",
+  "data/incoming/applications/week_046.parquet": "9bd29c0a64cc5bb150177f933558ff61e63401de2aed6111cb4fabfd5d116c5a",
+  "data/incoming/applications/week_047.parquet": "4a4293f4be45b591435be8407094765bba3fd88e0816f05d568a50ba9c27195b",
+  "data/incoming/outcomes/week_000.parquet": "a79608ec10c0f93677221941a7f836ce0d5e4658c36eacf7265cb0bfbca34372",
+  "data/incoming/outcomes/week_001.parquet": "517c50d42dca4fad048b44ecc785d605918fe3a459673a91fdd5aa3240c231ce",
+  "data/incoming/outcomes/week_002.parquet": "af24d9f66b09855ec07fb751ff4c73df67a53b538922cabeeab9d7dcaf3a5e74",
+  "data/incoming/outcomes/week_003.parquet": "e0ed969497de35461def61cf3137b35ca8ef79c63f99372e92061f774c404716",
+  "data/incoming/outcomes/week_004.parquet": "ad564a24e104989e8454d41b6b2c5eecae7e6c9d4ee2ddeb20b4237f44ec1ef0",
+  "data/incoming/outcomes/week_005.parquet": "f9fff995c9d2106a3011ade5650ade07e42e0e782e26a0fe4159c0c83a0b8192",
+  "data/incoming/outcomes/week_006.parquet": "7295fb942642f58bdd6c828a2a6741e91275fa1e7be99e8486b09af8a7e07d93",
+  "data/incoming/outcomes/week_007.parquet": "91ab7f0d080d9c5fd8a2ef3377351e4427f38882b1f46cb8d0d43d1e5dfb3c26",
+  "data/incoming/outcomes/week_008.parquet": "59ab3df8c1bbe98e5e75d5286a3ad19373fe24590c23c46e67e3061383621357",
+  "data/incoming/outcomes/week_009.parquet": "55557dc7e349e1ffe9720d208974f3cd69acf11e8f354f5af37c1bda7f6dcef7",
+  "data/incoming/outcomes/week_010.parquet": "7a6dc2738be7c6634c7ad87f50994b3567156e005898fefb93e21caade6ed1d9",
+  "data/incoming/outcomes/week_011.parquet": "b872c3b51400d5cbc2b6c6d00480e122e7b98cfbd6240f9c5eebe97eb35ff596",
+  "data/incoming/outcomes/week_012.parquet": "22f99677ca3c7a296a157f2bd19815f2ad67fee13e15e9995cb122b4333c7b4e",
+  "data/incoming/outcomes/week_013.parquet": "4be796e9a855abb2e527aa1ef1a583fb74b37e5fb516d44c7a2267ed3e4e3062",
+  "data/incoming/outcomes/week_014.parquet": "35f9334f395b2c0d6a93adfd0ad2365b6d80fe2183c4f35d3b9fc3d0d3bcbfdf",
+  "data/incoming/outcomes/week_015.parquet": "3e4843d995404828d1f15bda724caf410882681e1945b5285abfe79e83788cec",
+  "data/incoming/outcomes/week_016.parquet": "616f3493c8d50b0b0f60582060f791c5473872c72a1e967caa7e4ee29de67c91",
+  "data/incoming/outcomes/week_017.parquet": "7f03dbdf3948cbb03e465e46fd76793b76248f24954da1a27a51b0fbb3fa5634",
+  "data/incoming/outcomes/week_018.parquet": "d6544e48e6ab3f8d94cb477aee616987b85c32cd68f0f34e839afb377e60dec1",
+  "data/incoming/outcomes/week_019.parquet": "c34c3f69e770a1de5c3449a34a2e5f9f58bff3e1473abd03d1820c4efc98ad18",
+  "data/incoming/outcomes/week_020.parquet": "92b6f655d20d2797aa6e844d78b37e51f3ea04731117591ffde2a49b9a94bbca",
+  "data/incoming/outcomes/week_021.parquet": "195f1fbea9706b6e4f729bfce7a87cbc60f953430156a38f0835406dadd68225",
+  "data/incoming/outcomes/week_022.parquet": "06fd588b6b4bc7a5ee95ca74a7d2523a21b4bb717c5fcc863ab321ffc799c329",
+  "data/incoming/outcomes/week_023.parquet": "20fc4378f1965490b518413021061abd0cc4b2b923e976a1292025a53a4cd968",
+  "data/incoming/outcomes/week_024.parquet": "e7a87279701db6fd467696bde31e2c23e630ecd2f6124164e5f042aecd713781",
+  "data/incoming/outcomes/week_025.parquet": "686b4194f03fe0b35aab20c9a8f0abc796740e7b9725abbc9f2cb48173125714",
+  "data/incoming/outcomes/week_026.parquet": "584a55530eb9637786d3899167e9e4029fdbd04de483a4ce257a40e7b7ae8238",
+  "data/incoming/outcomes/week_027.parquet": "3c381a8ccff15dede2a0dc6116c6e91b817bb5405abdbc40f1309341eb4ad608",
+  "data/incoming/outcomes/week_028.parquet": "2a6dbcc9067ab5312e29d9c2ab4d4a2076096ff8f02424eb4cf522ba384bef3c",
+  "data/incoming/outcomes/week_029.parquet": "2fe8ff58331bfc71c0408b306f0b7a5c047058b67b6d7106143322ca1e21ce69",
+  "data/incoming/outcomes/week_030.parquet": "3661d5bd9fbb1ef00a26b0aee3e05c4c9a9e5dea8c3897d7266d7164441c0ca6",
+  "data/incoming/outcomes/week_031.parquet": "853aa859c1b74539d4b235c327ed9784892f595baf57341fae555191db27eb8d",
+  "data/incoming/outcomes/week_032.parquet": "7b4064075e8b7452b9b9ab628116f5949b7dcae0727f77b8e6a7a5b203eeaa3d",
+  "data/incoming/outcomes/week_033.parquet": "971812c9c648d9dab1796d9e8e5763e55a921be087b504bb2da43749d8f4546d",
+  "data/incoming/outcomes/week_034.parquet": "1c36e9bdf67027517715b2943b7e955b0099d84f14caffa06384c8ac7cd641f9",
+  "data/incoming/outcomes/week_035.parquet": "4fffb45dee5f6ac7cb1a1f979c7a21a54ff1d00f03215a0a66ea734af59afe61",
+  "data/incoming/outcomes/week_036.parquet": "f293e749d222999ab862969d8513959aee28cc9d33aae440a38282ca0fe1e93e",
+  "data/incoming/outcomes/week_037.parquet": "c4366bcba74e0d914e04eab926ec8cd18cd435d2825467c00bf27dd6e98ac1a7",
+  "data/incoming/outcomes/week_038.parquet": "782e2636d57ef45a04dffd1bb598ca8b84e8d4bab150dff64f27567c4aa21494",
+  "data/incoming/outcomes/week_039.parquet": "d18a16e86a64204ac3016890f8651a85515f2148e751d0ceffef0fd06d3218cf",
+  "data/incoming/outcomes/week_040.parquet": "e82540b63783fb5e4684588e20f037a183b09b31f24ba6c7dcd5f4afc82bbab8",
+  "data/incoming/outcomes/week_041.parquet": "a7a808e779e88127cc0dcfdec1f576bb38c15aefa97edeb665a9194ef4db39b7",
+  "data/incoming/outcomes/week_042.parquet": "e0d66f32f3425953ef8c577f17fc29977dd21320ff6303adb542b889cbab8512",
+  "data/incoming/outcomes/week_043.parquet": "3a393d5c648ece4342f17dec66e17aaadcaff2a891b177dcb34bd96267156e0c",
+  "data/incoming/outcomes/week_044.parquet": "3e835b0689cefcb69ae608673ded9442d33273d890a7b6ddc8aa6e3c9ac82cf4",
+  "data/incoming/outcomes/week_045.parquet": "1b15de11198b2011542ad1312f482e364e4c3e8ca4564aa761e0115d3199fb54",
+  "data/incoming/outcomes/week_046.parquet": "d4be06a396af7e512f155eb88484bc76b0b926e42c478de05ed708abf2c5a7df"
+ },
+ "derived_config": {
+  "sample_fraction": 0.25,
+  "seed": 42,
+  "weeks_per_month": 4,
+  "label_delay_weeks": 1
+ }
+}
