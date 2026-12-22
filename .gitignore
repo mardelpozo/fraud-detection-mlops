@@ -6,3 +6,7 @@ logs/
 *.db-journal
 .pytest_cache/
 .ruff_cache/
+cdk.out/
+.aws-smoke-key
+node_modules/
+.aws-keys.json

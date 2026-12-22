@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""CDK entry point.
+
+    cd infra
+    cdk deploy FraudGithubOidc   # once, from an admin session
+    cdk deploy FraudApi          # every release (GitHub Actions does this)
+
+Context (cdk.json or -c key=value):
+    githubRepo           owner/name allowed to deploy (default mardelpozo/fraud-detection-mlops)
+    oidcProviderArn      reuse an existing GitHub OIDC provider in the account
+    alarmEmail           optional address subscribed to the alarm topic
+"""
+import os
+
+import aws_cdk as cdk
+from fraud_infra.api_stack import FraudApiStack
+from fraud_infra.github_oidc_stack import GithubOidcStack
+
+app = cdk.App()
+env = cdk.Environment(
+    account=os.environ.get("CDK_DEFAULT_ACCOUNT"),
+    region=os.environ.get("CDK_DEFAULT_REGION", "us-east-2"),
+)
+tags = {"project": "fraud-detection-mlops", "module": "DLBDSMTP01"}
+
+api = FraudApiStack(app, "FraudApi", env=env, alarm_email=app.node.try_get_context("alarmEmail"))
+oidc = GithubOidcStack(
+    app,
+    "FraudGithubOidc",
+    env=env,
+    repo=app.node.try_get_context("githubRepo") or "mardelpozo/fraud-detection-mlops",
+    existing_provider_arn=app.node.try_get_context("oidcProviderArn"),
+)
+for stack in (api, oidc):
+    for k, v in tags.items():
+        cdk.Tags.of(stack).add(k, v)
+
+app.synth()

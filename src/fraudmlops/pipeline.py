@@ -32,6 +32,7 @@ from mlflow.tracking import MlflowClient
 from . import model as M
 from .config import ID_COL, PATHS, POLICY, TARGET, WEEK_COL
 from .drift import Reference, build_reference, check_drift
+from .policy import decide
 
 # Models are stored with skops (MLflow's safe default) instead of pickle, so a
 # tampered model file cannot execute code on load. Only the types below, which
@@ -248,14 +249,7 @@ def process_week(state: State, w: int, client: MlflowClient) -> list[dict]:
         perf_alert = float(np.mean(recent)) < POLICY.perf_drop_ratio * state.champion_holdout_pr_auc
     mon["perf_alert"] = perf_alert
 
-    reason = None
-    if perf_alert and w - state.last_trained_week >= POLICY.drift_cooldown_weeks:
-        reason = "performance"
-    elif state.pending_drift_since is not None and w - POLICY.label_delay_weeks >= state.pending_drift_since \
-            and w - state.last_trained_week >= POLICY.drift_cooldown_weeks:
-        reason = "drift"
-    elif w - state.last_trained_week >= POLICY.retrain_every_weeks:
-        reason = "schedule"
+    reason = decide(w, state.last_trained_week, state.pending_drift_since, perf_alert)
     if reason:
         ev = train_and_maybe_promote(state, w, reason, client)
         print(f"[week {w:02d}] RETRAIN ({reason}) promoted={ev['promoted']} "

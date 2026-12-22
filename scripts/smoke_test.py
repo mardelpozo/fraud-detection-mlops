@@ -30,7 +30,7 @@ def main() -> int:
     deadline = time.time() + a.wait
     while True:
         try:
-            h = httpx.get(f"{a.url}/health", timeout=3).json()
+            h = httpx.get(f"{a.url}/health", timeout=30).json()  # 30 s covers a Lambda cold start
             if h.get("status") == "ok":
                 break
         except httpx.HTTPError:
@@ -41,13 +41,13 @@ def main() -> int:
         time.sleep(1)
 
     checks = []
-    r = httpx.post(f"{a.url}/v1/predict", json=SAMPLE, headers={"X-API-Key": a.key}, timeout=10)
+    r = httpx.post(f"{a.url}/v1/predict", json=SAMPLE, headers={"X-API-Key": a.key}, timeout=30)
     body = r.json() if r.status_code == 200 else {}
     checks.append(("predict returns 200", r.status_code == 200))
     checks.append(("probability in [0,1]", 0 <= body.get("fraud_probability", -1) <= 1))
     if a.expect_version is not None:
         checks.append((f"serves model v{a.expect_version}", body.get("model_version") == a.expect_version))
-    r2 = httpx.post(f"{a.url}/v1/predict", json=SAMPLE, timeout=10)
+    r2 = httpx.post(f"{a.url}/v1/predict", json=SAMPLE, timeout=30)
     checks.append(("rejects request without key (401)", r2.status_code == 401))
     for name, ok in checks:
         print(f"{'PASS' if ok else 'FAIL'}: {name}")

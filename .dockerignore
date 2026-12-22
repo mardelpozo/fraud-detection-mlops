@@ -7,3 +7,12 @@ state/mlflow.db
 state/mlartifacts
 state/predictions
 tests
+infra
+cdk.out
+docs
+monitoring
+.github
+.env
+*.md
+.aws-keys.json
+.aws-smoke-key

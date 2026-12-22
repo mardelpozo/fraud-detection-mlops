@@ -25,6 +25,7 @@ concurrency:
 permissions:
   contents: write
   packages: write
+  id-token: write   # OIDC for the AWS deploy job
 env:
   PYTHONPATH: src
   IMAGE: ghcr.io/${{ github.repository_owner }}/fraud-api
@@ -35,9 +36,9 @@ jobs:
       model_changed: ${{ steps.pipeline.outputs.model_changed }}
       champion_version: ${{ steps.pipeline.outputs.champion_version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {ref: main}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt
       - name: Drift check + retraining decision for every new weekly batch
@@ -65,7 +66,7 @@ jobs:
           git commit -m "pipeline: champion v${{ steps.pipeline.outputs.champion_version }} [skip ci]" || echo "nothing to commit"
           git pull --rebase origin main
           git push
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: monitoring-report-${{ github.run_number }}
           path: reports/
@@ -75,9 +76,9 @@ jobs:
     if: needs.monitor-and-retrain.outputs.model_changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {ref: main}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip}
       - run: pip install httpx==0.29.0
       - name: Build image (code + champion model baked in)
@@ -97,3 +98,11 @@ jobs:
           V=${{ needs.monitor-and-retrain.outputs.champion_version }}
           docker push "$IMAGE:v$V"
           docker push "$IMAGE:latest"
+
+  deploy-aws:
+    # production rollout only after the image passed the container smoke test above
+    needs: [monitor-and-retrain, deploy]
+    uses: ./.github/workflows/deploy-aws.yml
+    with:
+      expect_version: ${{ needs.monitor-and-retrain.outputs.champion_version }}
+    secrets: inherit

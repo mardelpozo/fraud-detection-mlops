@@ -1,0 +1,57 @@
+# Production deploy to AWS (task sheet step 6: "after re-implementation, check
+# that the model is still reachable as a service").
+# Called by mlops-pipeline after every promoted model, or run by hand.
+# Auth: GitHub OIDC -> short-lived AWS credentials for one deploy role
+# (infra/fraud_infra/github_oidc_stack.py). No AWS keys are stored in GitHub.
+# Skipped cleanly when the repository has no AWS_DEPLOY_ROLE_ARN variable (forks).
+name: deploy-aws
+on:
+  workflow_call:
+    inputs:
+      expect_version:
+        type: string
+        required: false
+  workflow_dispatch:
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04-arm   # native arm64 build for the Graviton Lambda
+    environment:
+      name: production
+      url: ${{ steps.out.outputs.api_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip}
+      - uses: actions/setup-node@v7
+        with: {node-version: "24"}
+      - run: |
+          pip install -r infra/requirements.txt httpx==0.29.0
+          npm install -g aws-cdk@2.1151.0
+      - name: Infrastructure tests
+        run: pytest -q infra/tests
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-2' }}
+      - name: cdk deploy (build image, push to ECR, update Lambda + API Gateway)
+        working-directory: infra
+        run: cdk deploy FraudApi --require-approval never --outputs-file ../cdk-outputs.json
+      - id: out
+        run: echo "api_url=$(jq -r '.FraudApi.ApiUrl' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the live cloud endpoint
+        env:
+          KEY: ${{ secrets.FRAUD_SMOKE_KEY }}
+          EXPECT: ${{ inputs.expect_version }}
+        run: |
+          python scripts/smoke_test.py --url "${{ steps.out.outputs.api_url }}" --key="$KEY" \
+            ${EXPECT:+--expect-version "$EXPECT"} --wait 90
+          echo "### Live endpoint" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.out.outputs.api_url }} passed the smoke test" >> "$GITHUB_STEP_SUMMARY"

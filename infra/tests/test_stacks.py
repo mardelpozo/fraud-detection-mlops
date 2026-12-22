@@ -1,0 +1,75 @@
+"""Infrastructure tests: assert the security- and reliability-relevant properties
+of the synthesized CloudFormation templates (no AWS account needed)."""
+import aws_cdk as cdk
+import pytest
+from aws_cdk.assertions import Match, Template
+from fraud_infra.api_stack import ROUTES, FraudApiStack
+from fraud_infra.github_oidc_stack import GithubOidcStack
+
+ENV = cdk.Environment(account="111111111111", region="us-east-2")
+
+
+@pytest.fixture(scope="module")
+def api_template() -> Template:
+    return Template.from_stack(FraudApiStack(cdk.App(), "TestApi", env=ENV))
+
+
+@pytest.fixture(scope="module")
+def oidc_template() -> Template:
+    return Template.from_stack(GithubOidcStack(cdk.App(), "TestOidc", env=ENV, repo="owner/repo"))
+
+
+def test_lambda_is_arm64_container_with_secret_reference(api_template):
+    api_template.has_resource_properties("AWS::Lambda::Function", {
+        "PackageType": "Image",
+        "Architectures": ["arm64"],
+        "Environment": {"Variables": Match.object_like({
+            "FRAUD_SECRET_ID": Match.any_value(),
+            "FRAUD_AUDIT_STDOUT": "1",
+        })},
+    })
+
+
+def test_no_secret_values_in_lambda_environment(api_template):
+    for fn in api_template.find_resources("AWS::Lambda::Function").values():
+        env = fn["Properties"].get("Environment", {}).get("Variables", {})
+        assert "FRAUD_API_KEYS" not in env and "FRAUD_PSEUDONYM_KEY" not in env
+
+
+def test_only_public_routes_exposed(api_template):
+    routes = {r["Properties"]["RouteKey"] for r in api_template.find_resources("AWS::ApiGatewayV2::Route").values()}
+    assert routes == {f"{m.value} {p}" for m, p in ROUTES}
+    assert not any("/metrics" in r for r in routes)
+
+
+def test_stage_is_throttled(api_template):
+    api_template.has_resource_properties("AWS::ApiGatewayV2::Stage", {
+        "DefaultRouteSettings": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 40},
+    })
+
+
+def test_alarms_and_log_retention(api_template):
+    api_template.resource_count_is("AWS::CloudWatch::Alarm", 4)
+    api_template.has_resource_properties("AWS::Logs::LogGroup", {"RetentionInDays": 90})
+
+
+def test_deploy_role_trusts_only_production_environment_of_repo(oidc_template):
+    oidc_template.has_resource_properties("AWS::IAM::Role", {
+        "AssumeRolePolicyDocument": {"Statement": [Match.object_like({
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {"StringEquals": {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": "repo:owner/repo:environment:production",
+            }},
+        })]},
+    })
+
+
+def test_deploy_role_can_only_assume_cdk_roles(oidc_template):
+    oidc_template.has_resource_properties("AWS::IAM::Policy", {
+        "PolicyDocument": {"Statement": [{
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-*-111111111111-us-east-2",
+        }]},
+    })

@@ -15,6 +15,7 @@ Endpoints
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -41,6 +42,27 @@ def model_dir() -> Path:
 
 def pred_log() -> Path:
     return Path(os.environ.get("FRAUD_PRED_LOG", PATHS.root / "logs" / "predictions.db"))
+
+
+AUDIT = logging.getLogger("fraudmlops.audit")
+
+SECRET_FIELDS = ("FRAUD_API_KEYS", "FRAUD_PSEUDONYM_KEY")
+
+
+def load_cloud_secrets() -> None:
+    """On AWS the key hashes and the pseudonym key live in Secrets Manager, not in
+    the image or in plain Lambda environment variables. FRAUD_SECRET_ID names the
+    secret (a JSON object with SECRET_FIELDS); it is read once per cold start.
+    Locally and in Docker the variable is unset and the environment is used as is."""
+    secret_id = os.environ.get("FRAUD_SECRET_ID")
+    if not secret_id:
+        return
+    import boto3  # only needed on AWS
+
+    value = json.loads(boto3.client("secretsmanager").get_secret_value(SecretId=secret_id)["SecretString"])
+    for field in SECRET_FIELDS:
+        if value.get(field):
+            os.environ[field] = value[field]
 
 # ---------------------------------------------------------------- metrics
 REQS = Counter("fraud_api_requests_total", "API requests", ["endpoint", "status"])
@@ -127,6 +149,9 @@ def _log(rows: list[tuple]) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_cloud_secrets()
+    if os.environ.get("FRAUD_AUDIT_STDOUT") == "1":
+        logging.basicConfig(level=logging.INFO, format="%(message)s")
     HOLDER.load()
     _init_log()
     yield
@@ -169,6 +194,12 @@ def _predict(apps: list[Application]) -> list[Prediction]:
                               risk_band=band, model_version=version, request_id=rid))
         log.append((rid, now, pseudonymise(a.application_id), version, p, band, ms))
     _log(log)
+    if os.environ.get("FRAUD_AUDIT_STDOUT") == "1":
+        # one JSON line per decision; on AWS stdout goes to CloudWatch Logs, which is
+        # the durable prediction log there (the Lambda file system is ephemeral)
+        for row in log:
+            AUDIT.info(json.dumps(dict(zip(("request_id", "ts", "applicant", "model_version", "score",
+                                            "band", "latency_ms"), row, strict=True))))
     return out
 
 

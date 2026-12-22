@@ -90,3 +90,27 @@ def test_model_card_and_reload_roles(client):
 def test_metrics_exposed(client):
     r = client.get("/metrics/")
     assert r.status_code == 200 and "fraud_score_bucket" in r.text
+
+
+def test_cloud_secrets_loaded_from_secrets_manager(monkeypatch):
+    """On AWS the key hashes come from Secrets Manager, not from the environment."""
+    import json
+    import sys
+    import types
+
+    from fraudmlops import api
+
+    class FakeClient:
+        def get_secret_value(self, SecretId):
+            assert SecretId == "arn:test"
+            return {"SecretString": json.dumps({"FRAUD_API_KEYS": "admin:" + "a" * 64,
+                                                "FRAUD_PSEUDONYM_KEY": "k" * 48})}
+
+    monkeypatch.setitem(sys.modules, "boto3", types.SimpleNamespace(client=lambda name: FakeClient()))
+    monkeypatch.setenv("FRAUD_SECRET_ID", "arn:test")
+    monkeypatch.delenv("FRAUD_API_KEYS", raising=False)
+    monkeypatch.delenv("FRAUD_PSEUDONYM_KEY", raising=False)
+    api.load_cloud_secrets()
+    import os
+    assert os.environ["FRAUD_API_KEYS"] == "admin:" + "a" * 64
+    assert os.environ["FRAUD_PSEUDONYM_KEY"] == "k" * 48

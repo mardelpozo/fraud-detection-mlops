@@ -6,3 +6,4 @@ kaleido==1.5.2
 httpx==0.29.0
 pytest==9.2.0
 ruff==0.17.8
+scipy==1.18.1
