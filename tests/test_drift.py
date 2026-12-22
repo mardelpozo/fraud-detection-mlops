@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 from fake_baf import fake_baf
 
 from fraudmlops import drift_injection as DI
@@ -20,12 +21,14 @@ def test_no_drift_on_same_distribution():
 
 
 def test_covariate_shift_detected_and_labels_kept():
-    df = fake_baf(6000, 1)
-    shifted = DI.covariate_shift(df, np.random.default_rng(0))
+    df = fake_baf(12000, 1).assign(row=lambda d: np.arange(len(d)))
+    shifted = DI.select(df, 6000, np.random.default_rng(0), ["covariate"])
     rep = check_drift(_ref(df), shifted, _scores(shifted))
     assert rep.drift_detected and "credit_risk_score" in rep.drifted_features
-    # importance resampling keeps each row's label: rows are copies of real rows
-    assert set(map(tuple, shifted.values.tolist())) <= set(map(tuple, df.values.tolist()))
+    # selection keeps each row's label, and no row is drawn twice
+    assert shifted["row"].is_unique
+    pd.testing.assert_series_equal(shifted["fraud_bool"], df.set_index("row").loc[shifted["row"], "fraud_bool"]
+                                   .reset_index(drop=True))
 
 
 def test_emerging_category_detected():
@@ -44,9 +47,10 @@ def test_concept_shift_is_invisible_to_input_psi():
 
 
 def test_prior_shift_scales_prevalence():
-    df = fake_baf(6000, 1)
-    new = DI.prior_shift(df, np.random.default_rng(0))
+    df = fake_baf(12000, 1).assign(row=lambda d: np.arange(len(d)))
+    new = DI.select(df, 6000, np.random.default_rng(0), ["prior"])
     assert abs(new["fraud_bool"].mean() / df["fraud_bool"].mean() - DI.CONFIG.prior_factor) < 0.05
+    assert new["row"].is_unique
 
 
 def test_shifts_are_cumulative():

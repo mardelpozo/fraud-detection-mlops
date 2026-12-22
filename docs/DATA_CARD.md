@@ -37,7 +37,9 @@ The task describes online applications for money with a fraud label. BAF is the 
 |---|---|---|
 | History | −8 … −1 | BAF months 0–1, labelled; trains model v1 |
 | Releases 1–6 | 0 … 23 | BAF months 2–7 unchanged: **real temporal drift** |
-| Releases 7–12 | 24 … 47 | bootstrap of month 7 + **one controlled shift each** (cumulative) |
+| Releases 7–12 | 24 … 47 | unreleased rows of months 5–7 + **one controlled shift each** (cumulative) |
+
+* **Every application appears once.** Releases 7–12 draw, without replacement, from the 75 % of months 5–7 that releases 4–6 did not use (243,250 rows); each release gets its own disjoint chunk and the size of release 6 (24,211 rows). An earlier version bootstrapped month 7, so a retrained model was scored on copies of its own training rows; `tests/test_baf.py` now checks that no row repeats in the year.
 
 * **Subsample.** Each month is subsampled uniformly at random to 25 % (seed 42). This keeps the committed data small (≈ 20 MB) and the yearly simulation fast. Model selection uses the full months.
 * **Weeks.** BAF has no timestamp below the month, so each month is split into four weekly batches by a seeded shuffle. Within-month order is therefore random by construction.
@@ -46,12 +48,24 @@ The task describes online applications for money with a fraud label. BAF is the 
 
 | Release | Shift | Implementation | What it tests |
 |---|---|---|---|
-| 7 | Covariate shift | importance resampling towards lower `income` and `credit_risk_score` (exponential tilt 0.6 per SD); P(y\|x) unchanged | the PSI drift trigger |
+| 7 | Covariate shift | weighted selection of real rows towards lower `income` and `credit_risk_score` (exponential tilt 1.0 per SD); P(y\|x) unchanged | the PSI drift trigger |
 | 9 | Emerging category | 20 % of applications get an unseen `device_os = "app"` | unseen-category handling (contract tolerance, encoder) and the drift trigger |
 | 10 | Concept shift | in the segment `housing_status = BC` and `payment_type = AA` (previously low risk), legitimate applications are relabelled until the segment's fraud rate is 8 %; inputs unchanged | the performance trigger: invisible to input PSI |
-| 12 | Prior shift | fraud prevalence × 1.5 by class-conditional resampling; P(x\|y) unchanged | the score-distribution and performance monitors |
+| 12 | Prior shift | number of frauds set to 1.5 × the pool's rate, each class drawn separately; P(x\|y) unchanged | the score-distribution and performance monitors |
 
-Releases 8 and 11 add nothing new, which shows whether the loop recovers after a shift. To model a covariate shift we resample real rows rather than rescale values: rescaling would change P(y|x) as well, which would be a concept shift in disguise.
+Realised sizes (`docs/results/injection_check.csv`, written by `python -m fraudmlops.baf`), against release 6:
+
+| Release | Fraud rate | Mean income | Mean credit-risk score | `device_os = app` | Fraud rate in the concept segment |
+|---|---|---|---|---|---|
+| 6 (real month 7) | 1.36 % | 0.618 | 141.6 | 0 % | 0.4 % |
+| 7 covariate | 0.82 % | 0.495 | 119.6 | 0 % | 0.5 % |
+| 9 + emerging category | 0.95 % | 0.498 | 119.5 | 19.8 % | 0.3 % |
+| 10 + concept | 1.52 % | 0.494 | 119.1 | 19.6 % | 7.1 % |
+| 12 + prior | 2.81 % | 0.497 | 120.1 | 19.8 % | 8.6 % |
+
+The covariate shift lowers the fraud rate as a side effect: fraud is more common at high credit-risk scores, so selecting lower scores selects fewer frauds while each row keeps its label. That is what covariate shift means (P(x) moves, P(y|x) stays), and it is why the prior shift in release 12 is defined against the pool rate. Release 12's fraud rate is 1.67 × release 11's.
+
+Releases 8 and 11 add nothing new, which shows whether the loop recovers after a shift. To model a covariate shift we select real rows rather than rescale values: rescaling would change P(y|x) as well, which would be a concept shift in disguise.
 
 ## Integrity of committed data
 

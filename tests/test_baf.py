@@ -26,3 +26,13 @@ def test_injected_release_has_the_scheduled_shift():
     base = fake_baf(4000)
     assert (baf.release(base, 9)["device_os"] == "app").mean() > 0.1
     assert (baf.release(base, 8)["device_os"] == "app").mean() == 0
+
+
+def test_every_application_appears_once_in_the_year():
+    """Injected releases must not reuse rows: a retrained model would be scored
+    on copies of its own training data."""
+    base = fake_baf(4000)
+    y = baf.year(base)
+    # rows are identified by their inputs; labels and device_os may be edited by a shift
+    cols = [c for c in base.columns if c not in ("application_id", "month", "fraud_bool", "device_os")]
+    assert not y[cols].round(4).duplicated().any()
