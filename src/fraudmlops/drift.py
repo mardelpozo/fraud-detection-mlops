@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .config import BOOLEAN, CATEGORICAL, NUMERIC, POLICY
+from .config import BINARY, CATEGORICAL, NUMERIC, POLICY
 
 EPS = 1e-4
 
@@ -63,7 +63,7 @@ def build_reference(df: pd.DataFrame, scores: np.ndarray) -> Reference:
         e = _edges(df[c].to_numpy(float))
         num_edges[c] = e
         num_shares[c] = _bin_shares(df[c].to_numpy(float), e).tolist()
-    for c in CATEGORICAL + BOOLEAN:
+    for c in CATEGORICAL + BINARY:
         cat_shares[c] = df[c].astype(str).value_counts(normalize=True).to_dict()
     se = _edges(scores)
     return Reference(num_edges, num_shares, cat_shares, se, _bin_shares(scores, se).tolist())
@@ -73,7 +73,7 @@ def feature_psi(ref: Reference, batch: pd.DataFrame) -> dict[str, float]:
     out = {}
     for c in NUMERIC:
         out[c] = _psi(np.array(ref.numeric_shares[c]), _bin_shares(batch[c].to_numpy(float), ref.numeric_edges[c]))
-    for c in CATEGORICAL + BOOLEAN:
+    for c in CATEGORICAL + BINARY:
         exp = ref.categorical_shares[c]
         act = batch[c].astype(str).value_counts(normalize=True).to_dict()
         cats = sorted(set(exp) | set(act))
@@ -104,3 +104,15 @@ def check_drift(ref: Reference, batch: pd.DataFrame, scores: np.ndarray) -> Drif
     drifted = [k for k, v in fp.items() if v > POLICY.psi_threshold]
     detected = len(drifted) >= POLICY.min_drifted_features or sp > POLICY.score_psi_threshold
     return DriftReport(fp, sp, drifted, detected)
+
+
+def psi_between(reference: pd.Series, current: pd.Series, bins: int = 10) -> float:
+    """PSI of one feature between two samples (numeric: reference deciles;
+    categorical: categories). Used by the EDA and the drift tests."""
+    if pd.api.types.is_numeric_dtype(reference) and reference.nunique() > 10:
+        e = _edges(reference.to_numpy(float), bins)
+        return _psi(_bin_shares(reference.to_numpy(float), e), _bin_shares(current.to_numpy(float), e))
+    exp = reference.astype(str).value_counts(normalize=True).to_dict()
+    act = current.astype(str).value_counts(normalize=True).to_dict()
+    cats = sorted(set(exp) | set(act))
+    return _psi(np.array([exp.get(k, 0.0) for k in cats]), np.array([act.get(k, 0.0) for k in cats]))

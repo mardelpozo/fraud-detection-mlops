@@ -1,0 +1,56 @@
+{
+ "rows": 1000000,
+ "months": 8,
+ "fraud_rate_overall_pct": 1.103,
+ "fraud_rate_by_month_pct": {
+  "0": 1.133,
+  "1": 0.939,
+  "2": 0.875,
+  "3": 0.922,
+  "4": 1.137,
+  "5": 1.183,
+  "6": 1.341,
+  "7": 1.475
+ },
+ "missing_pct": {
+  "prev_address_months_count": 71.292,
+  "current_address_months_count": 0.425,
+  "bank_months_count": 25.364,
+  "session_length_in_minutes": 0.201,
+  "device_distinct_emails_8w": 0.036,
+  "intended_balcon_amount": 74.252
+ },
+ "missing_fraud_ratio": {
+  "prev_address_months_count": 4.55,
+  "current_address_months_count": 0.3,
+  "bank_months_count": 1.77,
+  "session_length_in_minutes": 0.81,
+  "device_distinct_emails_8w": 1.01,
+  "intended_balcon_amount": 2.64
+ },
+ "psi_max_by_feature_top5": {
+  "velocity_4w": 6.24,
+  "velocity_24h": 3.353,
+  "velocity_6h": 2.418,
+  "zip_count_4w": 1.55,
+  "date_of_birth_distinct_emails_4w": 1.002
+ },
+ "n_features_psi_gt_010": 17,
+ "n_features_psi_gt_025": 9,
+ "univariate_auc_top5": {
+  "housing_status": 0.709,
+  "device_os": 0.67,
+  "customer_age": 0.657,
+  "credit_risk_score": 0.637,
+  "income": 0.629
+ },
+ "max_abs_spearman": 0.606,
+ "max_abs_spearman_pair": [
+  "credit_risk_score",
+  "proposed_credit_limit"
+ ],
+ "fraud_rate_by_age_group_pct": {
+  "< 50": 0.76,
+  "\u2265 50": 2.222
+ }
+}
