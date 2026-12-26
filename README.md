@@ -83,7 +83,8 @@ Deploy to AWS (infrastructure as code, AWS CDK in Python, `infra/`):
 cd infra && pip install -r requirements.txt && npm install -g aws-cdk@2.1151.0
 cdk bootstrap                                  # once per account/region
 cdk deploy FraudGithubOidc                     # once: GitHub OIDC deploy role (no AWS keys in GitHub)
-cdk deploy FraudApi                            # API Gateway + Lambda container + alarms (+ $1 budget: -c budgetEmail=you@example.org)
+cdk deploy FraudApi                            # API Gateway + Lambda container + alarms
+cdk deploy FraudBudget -c budgetEmail=you@example.org   # once: email alert at $1/month
 cd .. && python scripts/aws_keys.py            # issue API keys; only hashes go to an SSM SecureString
 gh variable set AWS_DEPLOY_ROLE_ARN --body <DeployRoleArn output>
 gh secret set FRAUD_SMOKE_KEY < .aws-smoke-key # lets CI smoke-test the live endpoint

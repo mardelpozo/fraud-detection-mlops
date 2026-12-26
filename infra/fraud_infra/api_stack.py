@@ -22,7 +22,7 @@ Design choices (see docs/aws_mapping.md for the reasoning):
   function reads them at cold start with a least-privilege grant.
 - Free-tier first: SSM SecureString (standard tier, AWS-managed key) instead of
   Secrets Manager; a lifecycle rule keeps only the last 3 images in the CDK asset
-  repository; an optional AWS Budget emails when monthly cost passes $1.
+  repository; the separate FraudBudget stack emails when monthly cost passes $1.
 """
 from __future__ import annotations
 
@@ -36,7 +36,6 @@ from aws_cdk import (
     Stack,
 )
 from aws_cdk import aws_apigatewayv2 as apigw
-from aws_cdk import aws_budgets as budgets
 from aws_cdk import aws_cloudwatch as cw
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_ecr_assets as ecr_assets
@@ -69,7 +68,7 @@ KEEP_IMAGES = 3                          # images kept in the CDK asset reposito
 
 class FraudApiStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, *, alarm_email: str | None = None,
-                 budget_email: str | None = None, **kwargs) -> None:
+                 **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         log_group = logs.LogGroup(
@@ -125,20 +124,6 @@ class FraudApiStack(Stack):
                 actions=["ecr:PutLifecyclePolicy"],
                 resources=[self.format_arn(service="ecr", resource="repository", resource_name=repo_name)])]),
             install_latest_aws_sdk=False)
-
-        # --- cost alarm: email when actual or forecast monthly cost passes $1 (address from context only)
-        if budget_email:
-            budgets.CfnBudget(self, "CostBudget", budget=budgets.CfnBudget.BudgetDataProperty(
-                budget_name=f"{construct_id}-monthly", budget_type="COST", time_unit="MONTHLY",
-                budget_limit=budgets.CfnBudget.SpendProperty(amount=1, unit="USD")),
-                notifications_with_subscribers=[
-                    budgets.CfnBudget.NotificationWithSubscribersProperty(
-                        notification=budgets.CfnBudget.NotificationProperty(
-                            notification_type=kind, comparison_operator="GREATER_THAN",
-                            threshold=100, threshold_type="PERCENTAGE"),
-                        subscribers=[budgets.CfnBudget.SubscriberProperty(
-                            subscription_type="EMAIL", address=budget_email)])
-                    for kind in ("ACTUAL", "FORECASTED")])
 
         # --- edge: HTTP API with explicit routes and throttling
         api = apigw.HttpApi(

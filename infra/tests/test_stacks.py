@@ -49,10 +49,11 @@ def test_asset_repository_keeps_last_three_images(api_template):
     assert "putLifecyclePolicy" in create and "imageCountMoreThan" in create and "countNumber" in create
 
 
-def test_budget_only_with_an_address():
+def test_budget_is_a_separate_stack_ci_does_not_deploy():
+    from fraud_infra.budget_stack import BudgetStack
     assert not Template.from_stack(FraudApiStack(cdk.App(), "NoBudget", env=ENV)).find_resources(
         "AWS::Budgets::Budget")
-    t = Template.from_stack(FraudApiStack(cdk.App(), "WithBudget", env=ENV, budget_email="a@example.org"))
+    t = Template.from_stack(BudgetStack(cdk.App(), "Budget", env=ENV, email="a@example.org"))
     t.has_resource_properties("AWS::Budgets::Budget", {"Budget": Match.object_like({
         "BudgetLimit": {"Amount": 1, "Unit": "USD"}, "TimeUnit": "MONTHLY"})})
 
