@@ -1,0 +1,62 @@
+artifact_path: file:///home/runner/work/fraud-detection-mlops/fraud-detection-mlops/state/mlartifacts/fraud-training/models/m-9603b136969e4974adf4d141386e8f51/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.16
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.10.0
+    skops_trusted_types:
+    - fraudmlops.model.sentinels_to_nan
+    - functools.partial
+    - numpy.dtype
+    - sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor
+    - sklearn.tree._tree.Tree
+    - sklearn.utils.validation.check_array
+is_signature_from_type_hint: false
+mlflow_version: 3.18.2
+model_id: m-9603b136969e4974adf4d141386e8f51
+model_size_bytes: 2468546
+model_uuid: m-9603b136969e4974adf4d141386e8f51
+prompts: null
+run_id: c400cd0d5a80408aa2ec35a16384e1a0
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "float", "name": "income", "required": true}, {"type": "float",
+    "name": "name_email_similarity", "required": true}, {"type": "long", "name": "prev_address_months_count",
+    "required": true}, {"type": "long", "name": "current_address_months_count", "required":
+    true}, {"type": "long", "name": "customer_age", "required": true}, {"type": "float",
+    "name": "days_since_request", "required": true}, {"type": "float", "name": "intended_balcon_amount",
+    "required": true}, {"type": "long", "name": "zip_count_4w", "required": true},
+    {"type": "float", "name": "velocity_6h", "required": true}, {"type": "float",
+    "name": "velocity_24h", "required": true}, {"type": "float", "name": "velocity_4w",
+    "required": true}, {"type": "long", "name": "bank_branch_count_8w", "required":
+    true}, {"type": "long", "name": "date_of_birth_distinct_emails_4w", "required":
+    true}, {"type": "long", "name": "credit_risk_score", "required": true}, {"type":
+    "long", "name": "bank_months_count", "required": true}, {"type": "float", "name":
+    "proposed_credit_limit", "required": true}, {"type": "float", "name": "session_length_in_minutes",
+    "required": true}, {"type": "long", "name": "device_distinct_emails_8w", "required":
+    true}, {"type": "long", "name": "email_is_free", "required": true}, {"type": "long",
+    "name": "phone_home_valid", "required": true}, {"type": "long", "name": "phone_mobile_valid",
+    "required": true}, {"type": "long", "name": "has_other_cards", "required": true},
+    {"type": "long", "name": "foreign_request", "required": true}, {"type": "long",
+    "name": "keep_alive_session", "required": true}, {"type": "string", "name": "payment_type",
+    "required": true}, {"type": "string", "name": "employment_status", "required":
+    true}, {"type": "string", "name": "housing_status", "required": true}, {"type":
+    "string", "name": "source", "required": true}, {"type": "string", "name": "device_os",
+    "required": true}]'
+  outputs: '[{"type": "long", "required": true}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-26 21:23:36.110151'
