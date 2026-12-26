@@ -1,0 +1,98 @@
+{
+ "processed_weeks": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "last_trained_week": 2,
+ "pending_drift_since": null,
+ "champion_version": 2,
+ "champion_holdout_pr_auc": 0.14866077697995034,
+ "events": [
+  {
+   "week": 0,
+   "type": "retrain",
+   "trigger": "bootstrap",
+   "promoted": true,
+   "challenger_pr_auc": 0.1658,
+   "champion_pr_auc": -1.0,
+   "baseline_lr_pr_auc": 0.1641,
+   "run_id": "10f181981c8b4ed997f98735df2abe63",
+   "version": 1
+  },
+  {
+   "week": 0,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "velocity_4w"
+   ],
+   "score_psi": 0.0034,
+   "max_feature_psi": 0.4822,
+   "live_pr_auc": null,
+   "live_recall_at_budget": null,
+   "live_recall_at_fpr5": null,
+   "live_fpr_ratio_age": null,
+   "champion_version": 1,
+   "perf_alert": false
+  },
+  {
+   "week": 1,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "velocity_4w"
+   ],
+   "score_psi": 0.0037,
+   "max_feature_psi": 0.5135,
+   "live_pr_auc": 0.144,
+   "live_recall_at_budget": 0.5303,
+   "live_recall_at_fpr5": 0.5455,
+   "live_fpr_ratio_age": 4.238,
+   "champion_version": 1,
+   "perf_alert": false
+  },
+  {
+   "week": 2,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "velocity_4w"
+   ],
+   "score_psi": 0.0022,
+   "max_feature_psi": 0.5009,
+   "live_pr_auc": 0.1604,
+   "live_recall_at_budget": 0.5811,
+   "live_recall_at_fpr5": 0.6081,
+   "live_fpr_ratio_age": 3.15,
+   "champion_version": 1,
+   "perf_alert": false
+  },
+  {
+   "week": 2,
+   "type": "retrain",
+   "trigger": "drift",
+   "promoted": true,
+   "challenger_pr_auc": 0.1487,
+   "champion_pr_auc": 0.1487,
+   "baseline_lr_pr_auc": 0.1306,
+   "run_id": "0d01ffe58f8e45df96b1592b458848c2",
+   "version": 2
+  },
+  {
+   "week": 3,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0009,
+   "max_feature_psi": 0.1474,
+   "live_pr_auc": 0.0702,
+   "live_recall_at_budget": 0.4211,
+   "live_recall_at_fpr5": 0.4211,
+   "live_fpr_ratio_age": 4.147,
+   "champion_version": 2,
+   "perf_alert": false
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.16
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.10.0
+    skops_trusted_types:
+    - fraudmlops.model.sentinels_to_nan
+    - functools.partial
+    - numpy.dtype
+    - sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor
+    - sklearn.tree._tree.Tree
+    - sklearn.utils.validation.check_array
+mlflow_version: 3.18.2
+model_id: null
+model_size_bytes: 2867697
+model_uuid: 1fe1380ac02f4c9eab3a08ff0a1f5fb5
+prompts: null
+utc_time_created: '2026-12-26 20:36:04.766210'

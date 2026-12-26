@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "trained_at_week": 0,
+ "train_weeks": "-16..-1",
+ "trigger": "bootstrap",
+ "model_family": "hgb",
+ "holdout_pr_auc": 0.16579545030753431,
+ "holdout_recall_at_fpr5": 0.5104895104895105,
+ "alert_threshold": 0.029334685047010606,
+ "watch_threshold": 0.011045288987101826,
+ "mlflow_run_id": "10f181981c8b4ed997f98735df2abe63"
+}
