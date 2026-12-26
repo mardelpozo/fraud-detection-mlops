@@ -8,6 +8,7 @@
 Context (cdk.json or -c key=value):
     githubRepo           owner/name allowed to deploy (default mardelpozo/fraud-detection-mlops)
     oidcProviderArn      reuse an existing GitHub OIDC provider in the account
+    githubSubjectPrefix  immutable OIDC subject prefix of the repository (repo:owner@ID/name@ID)
     alarmEmail           optional address subscribed to the alarm topic
     budgetEmail          address for the $1/month AWS Budget alert (adds the FraudBudget stack)
 """
@@ -32,6 +33,7 @@ oidc = GithubOidcStack(
     env=env,
     repo=app.node.try_get_context("githubRepo") or "mardelpozo/fraud-detection-mlops",
     existing_provider_arn=app.node.try_get_context("oidcProviderArn"),
+    subject_prefix=app.node.try_get_context("githubSubjectPrefix"),
 )
 stacks = [api, oidc]
 if app.node.try_get_context("budgetEmail"):  # deployed once by hand; the address stays out of the repo

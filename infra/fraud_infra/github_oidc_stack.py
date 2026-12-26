@@ -7,6 +7,12 @@ e.g. "main only" or required reviewers, then also gate AWS access). AWS trusts
 that token for exactly one role, and that role may only assume the CDK
 bootstrap roles (which hold the actual deploy permissions). Nothing secret is
 stored in GitHub except the role ARN, which is not a credential.
+
+Newer repositories get GitHub's immutable subject claims, which add the numeric
+owner and repository IDs (repo:owner@ID/name@ID:environment:production) so that a
+renamed or re-created repository cannot inherit the trust. Pass that prefix as
+`subject_prefix` (repository Settings > Actions > OIDC, or the REST endpoint
+/repos/OWNER/REPO/actions/oidc/customization/sub); both forms are then accepted.
 """
 from __future__ import annotations
 
@@ -19,8 +25,14 @@ GITHUB_ISSUER = "token.actions.githubusercontent.com"
 
 class GithubOidcStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, *, repo: str, environment: str = "production",
-                 existing_provider_arn: str | None = None, **kwargs) -> None:
+                 existing_provider_arn: str | None = None, subject_prefix: str | None = None,
+                 **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        subjects = [f"repo:{repo}:environment:{environment}"]
+        if subject_prefix:
+            subjects.append(f"{subject_prefix}:environment:{environment}")
+        subjects = subjects[0] if len(subjects) == 1 else subjects
 
         if existing_provider_arn:  # an account can hold only one provider per issuer
             provider = iam.OpenIdConnectProvider.from_open_id_connect_provider_arn(
@@ -39,7 +51,7 @@ class GithubOidcStack(Stack):
                 conditions={
                     "StringEquals": {
                         f"{GITHUB_ISSUER}:aud": "sts.amazonaws.com",
-                        f"{GITHUB_ISSUER}:sub": f"repo:{repo}:environment:{environment}",
+                        f"{GITHUB_ISSUER}:sub": subjects,
                     },
                 },
             ),

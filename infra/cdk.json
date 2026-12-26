@@ -1,7 +1,16 @@
 {
   "app": "python3 app.py",
-  "watch": {"include": ["**"], "exclude": ["cdk.out", "tests"]},
+  "watch": {
+    "include": [
+      "**"
+    ],
+    "exclude": [
+      "cdk.out",
+      "tests"
+    ]
+  },
   "context": {
-    "githubRepo": "mardelpozo/fraud-detection-mlops"
+    "githubRepo": "mardelpozo/fraud-detection-mlops",
+    "githubSubjectPrefix": "repo:mardelpozo@146462030/fraud-detection-mlops@1506515798"
   }
 }

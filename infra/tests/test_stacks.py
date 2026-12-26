@@ -93,6 +93,14 @@ def test_deploy_role_trusts_only_production_environment_of_repo(oidc_template):
     })
 
 
+def test_deploy_role_accepts_immutable_subject_of_the_same_environment():
+    t = Template.from_stack(GithubOidcStack(cdk.App(), "TestOidc2", env=ENV, repo="owner/repo",
+                                            subject_prefix="repo:owner@1/repo@2"))
+    t.has_resource_properties("AWS::IAM::Role", {"AssumeRolePolicyDocument": {"Statement": [Match.object_like({
+        "Condition": {"StringEquals": Match.object_like({"token.actions.githubusercontent.com:sub": [
+            "repo:owner/repo:environment:production", "repo:owner@1/repo@2:environment:production"]})}})]}})
+
+
 def test_deploy_role_can_only_assume_cdk_roles(oidc_template):
     oidc_template.has_resource_properties("AWS::IAM::Policy", {
         "PolicyDocument": {"Statement": [{
