@@ -43,12 +43,16 @@
   40,
   41,
   42,
-  43
+  43,
+  44,
+  45,
+  46,
+  47
  ],
- "last_trained_week": 41,
+ "last_trained_week": 45,
  "pending_drift_since": null,
- "champion_version": 19,
- "champion_holdout_pr_auc": 0.06234105314540424,
+ "champion_version": 20,
+ "champion_holdout_pr_auc": 0.16742563576258243,
  "events": [
   {
    "week": 0,
@@ -954,6 +958,73 @@
    "live_recall_at_fpr5": 0.2745,
    "live_fpr_ratio_age": 2.933,
    "champion_version": 19,
+   "perf_alert": false
+  },
+  {
+   "week": 44,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0017,
+   "max_feature_psi": 0.0035,
+   "live_pr_auc": 0.0655,
+   "live_recall_at_budget": 0.2222,
+   "live_recall_at_fpr5": 0.2333,
+   "live_fpr_ratio_age": 2.896,
+   "champion_version": 19,
+   "perf_alert": false
+  },
+  {
+   "week": 45,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0015,
+   "max_feature_psi": 0.0032,
+   "live_pr_auc": 0.2577,
+   "live_recall_at_budget": 0.3832,
+   "live_recall_at_fpr5": 0.4251,
+   "live_fpr_ratio_age": 3.084,
+   "champion_version": 19,
+   "perf_alert": false
+  },
+  {
+   "week": 45,
+   "type": "retrain",
+   "trigger": "schedule",
+   "promoted": true,
+   "challenger_pr_auc": 0.1674,
+   "champion_pr_auc": 0.166,
+   "baseline_lr_pr_auc": 0.105,
+   "run_id": "d1f50aa985dd4d3c8085a9e1f9aa2bee",
+   "version": 20
+  },
+  {
+   "week": 46,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0023,
+   "max_feature_psi": 0.0043,
+   "live_pr_auc": 0.196,
+   "live_recall_at_budget": 0.382,
+   "live_recall_at_fpr5": 0.4101,
+   "live_fpr_ratio_age": 3.224,
+   "champion_version": 20,
+   "perf_alert": false
+  },
+  {
+   "week": 47,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0017,
+   "max_feature_psi": 0.0043,
+   "live_pr_auc": 0.3128,
+   "live_recall_at_budget": 0.463,
+   "live_recall_at_fpr5": 0.4938,
+   "live_fpr_ratio_age": 2.07,
+   "champion_version": 20,
    "perf_alert": false
   }
  ]

@@ -1,23 +1,23 @@
 {
  "processed": [
-  40,
-  41,
-  42,
-  43
+  44,
+  45,
+  46,
+  47
  ],
  "model_changed": true,
- "champion_version": 19,
+ "champion_version": 20,
  "retrains": [
   {
-   "week": 41,
+   "week": 45,
    "type": "retrain",
-   "trigger": "performance",
+   "trigger": "schedule",
    "promoted": true,
-   "challenger_pr_auc": 0.0623,
-   "champion_pr_auc": 0.0601,
-   "baseline_lr_pr_auc": 0.0637,
-   "run_id": "221c2cff48234ce7aa8f50c7933801b2",
-   "version": 19
+   "challenger_pr_auc": 0.1674,
+   "champion_pr_auc": 0.166,
+   "baseline_lr_pr_auc": 0.105,
+   "run_id": "d1f50aa985dd4d3c8085a9e1f9aa2bee",
+   "version": 20
   }
  ],
  "quarantined": []
