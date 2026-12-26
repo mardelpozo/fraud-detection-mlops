@@ -31,12 +31,16 @@
   28,
   29,
   30,
-  31
+  31,
+  32,
+  33,
+  34,
+  35
  ],
- "last_trained_week": 31,
+ "last_trained_week": 35,
  "pending_drift_since": null,
- "champion_version": 15,
- "champion_holdout_pr_auc": 0.09201300687721516,
+ "champion_version": 17,
+ "champion_holdout_pr_auc": 0.16841992291454216,
  "events": [
   {
    "week": 0,
@@ -723,6 +727,92 @@
    "baseline_lr_pr_auc": 0.0901,
    "run_id": "2562a77a4d86462290ddf918a4f85081",
    "version": 15
+  },
+  {
+   "week": 32,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "device_os"
+   ],
+   "score_psi": 0.0023,
+   "max_feature_psi": 1.5357,
+   "live_pr_auc": 0.2735,
+   "live_recall_at_budget": 0.6078,
+   "live_recall_at_fpr5": 0.6275,
+   "live_fpr_ratio_age": 2.247,
+   "champion_version": 15,
+   "perf_alert": false
+  },
+  {
+   "week": 33,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "device_os"
+   ],
+   "score_psi": 0.0036,
+   "max_feature_psi": 1.5234,
+   "live_pr_auc": 0.1079,
+   "live_recall_at_budget": 0.35,
+   "live_recall_at_fpr5": 0.35,
+   "live_fpr_ratio_age": 2.598,
+   "champion_version": 15,
+   "perf_alert": false
+  },
+  {
+   "week": 33,
+   "type": "retrain",
+   "trigger": "drift",
+   "promoted": true,
+   "challenger_pr_auc": 0.1796,
+   "champion_pr_auc": 0.162,
+   "baseline_lr_pr_auc": 0.1497,
+   "run_id": "ac58656c2a5441b3bf066ba96a18860c",
+   "version": 16
+  },
+  {
+   "week": 34,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "device_os"
+   ],
+   "score_psi": 0.0027,
+   "max_feature_psi": 0.2368,
+   "live_pr_auc": 0.1404,
+   "live_recall_at_budget": 0.5556,
+   "live_recall_at_fpr5": 0.5741,
+   "live_fpr_ratio_age": 3.392,
+   "champion_version": 16,
+   "perf_alert": false
+  },
+  {
+   "week": 35,
+   "type": "monitor",
+   "drift": true,
+   "drifted_features": [
+    "device_os"
+   ],
+   "score_psi": 0.0043,
+   "max_feature_psi": 0.2371,
+   "live_pr_auc": 0.1852,
+   "live_recall_at_budget": 0.4821,
+   "live_recall_at_fpr5": 0.4821,
+   "live_fpr_ratio_age": 2.286,
+   "champion_version": 16,
+   "perf_alert": false
+  },
+  {
+   "week": 35,
+   "type": "retrain",
+   "trigger": "drift",
+   "promoted": true,
+   "challenger_pr_auc": 0.1684,
+   "champion_pr_auc": 0.1421,
+   "baseline_lr_pr_auc": 0.1095,
+   "run_id": "be9180b949824b1eb664209dc8567387",
+   "version": 17
   }
  ]
 }

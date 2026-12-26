@@ -1,23 +1,34 @@
 {
  "processed": [
-  28,
-  29,
-  30,
-  31
+  32,
+  33,
+  34,
+  35
  ],
  "model_changed": true,
- "champion_version": 15,
+ "champion_version": 17,
  "retrains": [
   {
-   "week": 31,
+   "week": 33,
    "type": "retrain",
-   "trigger": "schedule",
+   "trigger": "drift",
    "promoted": true,
-   "challenger_pr_auc": 0.092,
-   "champion_pr_auc": 0.1045,
-   "baseline_lr_pr_auc": 0.0901,
-   "run_id": "2562a77a4d86462290ddf918a4f85081",
-   "version": 15
+   "challenger_pr_auc": 0.1796,
+   "champion_pr_auc": 0.162,
+   "baseline_lr_pr_auc": 0.1497,
+   "run_id": "ac58656c2a5441b3bf066ba96a18860c",
+   "version": 16
+  },
+  {
+   "week": 35,
+   "type": "retrain",
+   "trigger": "drift",
+   "promoted": true,
+   "challenger_pr_auc": 0.1684,
+   "champion_pr_auc": 0.1421,
+   "baseline_lr_pr_auc": 0.1095,
+   "run_id": "be9180b949824b1eb664209dc8567387",
+   "version": 17
   }
  ],
  "quarantined": []
