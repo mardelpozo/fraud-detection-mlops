@@ -1,12 +1,12 @@
 {
- "version": 14,
- "trained_at_week": 27,
- "train_weeks": "11..26",
- "trigger": "drift",
+ "version": 15,
+ "trained_at_week": 31,
+ "train_weeks": "15..30",
+ "trigger": "schedule",
  "model_family": "hgb",
- "holdout_pr_auc": 0.11637419860619419,
- "holdout_recall_at_fpr5": 0.5391304347826087,
- "alert_threshold": 0.03128932415446858,
- "watch_threshold": 0.010818170391063994,
- "mlflow_run_id": "3699945612c84fd18c641c82e8bf7536"
+ "holdout_pr_auc": 0.09201300687721516,
+ "holdout_recall_at_fpr5": 0.46938775510204084,
+ "alert_threshold": 0.027949634540596888,
+ "watch_threshold": 0.010071661665410608,
+ "mlflow_run_id": "2562a77a4d86462290ddf918a4f85081"
 }

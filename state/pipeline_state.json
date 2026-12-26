@@ -27,12 +27,16 @@
   24,
   25,
   26,
-  27
+  27,
+  28,
+  29,
+  30,
+  31
  ],
- "last_trained_week": 27,
+ "last_trained_week": 31,
  "pending_drift_since": null,
- "champion_version": 14,
- "champion_holdout_pr_auc": 0.11637419860619419,
+ "champion_version": 15,
+ "champion_holdout_pr_auc": 0.09201300687721516,
  "events": [
   {
    "week": 0,
@@ -652,6 +656,73 @@
    "baseline_lr_pr_auc": 0.1099,
    "run_id": "3699945612c84fd18c641c82e8bf7536",
    "version": 14
+  },
+  {
+   "week": 28,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0084,
+   "max_feature_psi": 0.0995,
+   "live_pr_auc": 0.1467,
+   "live_recall_at_budget": 0.5349,
+   "live_recall_at_fpr5": 0.5349,
+   "live_fpr_ratio_age": 2.465,
+   "champion_version": 14,
+   "perf_alert": false
+  },
+  {
+   "week": 29,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0024,
+   "max_feature_psi": 0.099,
+   "live_pr_auc": 0.1295,
+   "live_recall_at_budget": 0.5,
+   "live_recall_at_fpr5": 0.5,
+   "live_fpr_ratio_age": 2.32,
+   "champion_version": 14,
+   "perf_alert": false
+  },
+  {
+   "week": 30,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0041,
+   "max_feature_psi": 0.1073,
+   "live_pr_auc": 0.1455,
+   "live_recall_at_budget": 0.4706,
+   "live_recall_at_fpr5": 0.4706,
+   "live_fpr_ratio_age": 2.558,
+   "champion_version": 14,
+   "perf_alert": false
+  },
+  {
+   "week": 31,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0034,
+   "max_feature_psi": 0.1004,
+   "live_pr_auc": 0.0713,
+   "live_recall_at_budget": 0.3404,
+   "live_recall_at_fpr5": 0.3617,
+   "live_fpr_ratio_age": 2.332,
+   "champion_version": 14,
+   "perf_alert": false
+  },
+  {
+   "week": 31,
+   "type": "retrain",
+   "trigger": "schedule",
+   "promoted": true,
+   "challenger_pr_auc": 0.092,
+   "champion_pr_auc": 0.1045,
+   "baseline_lr_pr_auc": 0.0901,
+   "run_id": "2562a77a4d86462290ddf918a4f85081",
+   "version": 15
   }
  ]
 }
