@@ -1,25 +1,29 @@
 {
- "weeks_simulated": 4,
- "retrains": 1,
- "promoted": 1,
+ "weeks_simulated": 8,
+ "retrains": 3,
+ "promoted": 3,
  "by_trigger": {
-  "drift": 1
+  "drift": 3
  },
  "drift_weeks": [
   0,
   1,
-  2
+  2,
+  4,
+  5,
+  6,
+  7
  ],
- "final_version": 2,
- "mean_pr_auc_champion": 0.125,
- "mean_pr_auc_frozen": 0.125,
+ "final_version": 4,
+ "mean_pr_auc_champion": 0.132,
+ "mean_pr_auc_frozen": 0.127,
  "mean_pr_auc_champion_injected": NaN,
  "mean_pr_auc_frozen_injected": NaN,
- "mean_recall_fpr5_champion": 0.525,
- "mean_recall_fpr5_frozen": 0.525,
- "median_fpr_ratio_age_champion": 4.15,
+ "mean_recall_fpr5_champion": 0.5,
+ "mean_recall_fpr5_frozen": 0.508,
+ "median_fpr_ratio_age_champion": 3.52,
  "quarantined": [],
- "frauds_caught_champion": 110,
- "frauds_caught_frozen": 110,
- "frauds_total": 216
+ "frauds_caught_champion": 266,
+ "frauds_caught_frozen": 272,
+ "frauds_total": 554
 }
