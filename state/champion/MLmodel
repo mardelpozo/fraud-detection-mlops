@@ -21,7 +21,7 @@ flavors:
     - sklearn.utils.validation.check_array
 mlflow_version: 3.18.2
 model_id: null
-model_size_bytes: 2587843
-model_uuid: c022db3767424ddeb7e09b992cfc6387
+model_size_bytes: 2430931
+model_uuid: a8ad8dcd1f03462fa4b6cf0182d86b52
 prompts: null
-utc_time_created: '2026-12-26 21:08:34.808066'
+utc_time_created: '2026-12-26 21:16:07.761974'
