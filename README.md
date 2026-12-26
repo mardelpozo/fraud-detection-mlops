@@ -31,7 +31,7 @@ flowchart LR
     CDK --> AWS
     subgraph AWS[AWS us-east-2]
       AG[API Gateway HTTP API\nthrottled, explicit routes] --> API[Lambda arm64 container\nFastAPI /v1/predict]
-      SM[(Secrets Manager)] --> API
+      SM[(SSM Parameter Store\nSecureString)] --> API
       API --> CWL[CloudWatch Logs, alarms, dashboard]
     end
     API -->|probability + risk band| CW[Caseworker review queue]
@@ -83,13 +83,15 @@ Deploy to AWS (infrastructure as code, AWS CDK in Python, `infra/`):
 cd infra && pip install -r requirements.txt && npm install -g aws-cdk@2.1151.0
 cdk bootstrap                                  # once per account/region
 cdk deploy FraudGithubOidc                     # once: GitHub OIDC deploy role (no AWS keys in GitHub)
-cdk deploy FraudApi                            # API Gateway + Lambda container + Secrets Manager + alarms
-cd .. && python scripts/aws_keys.py            # issue API keys; only hashes go to Secrets Manager
+cdk deploy FraudApi                            # API Gateway + Lambda container + alarms (+ $1 budget: -c budgetEmail=you@example.org)
+cd .. && python scripts/aws_keys.py            # issue API keys; only hashes go to an SSM SecureString
 gh variable set AWS_DEPLOY_ROLE_ARN --body <DeployRoleArn output>
 gh secret set FRAUD_SMOKE_KEY < .aws-smoke-key # lets CI smoke-test the live endpoint
 ```
 
 From then on every promoted model is rolled out by `deploy-aws.yml` and checked on the live URL.
+
+Live endpoint (us-east-2): `https://h7fji1em17.execute-api.us-east-2.amazonaws.com` (`/docs` for the OpenAPI page; scoring needs an API key). The stack is sized for the free tier: key hashes in an SSM SecureString instead of Secrets Manager, only the last 3 images kept in ECR, and an AWS Budget that emails at $1 a month. `cdk destroy FraudApi FraudGithubOidc` removes it.
 
 ## Model development lifecycle
 
@@ -114,7 +116,7 @@ From then on every promoted model is rolled out by `deploy-aws.yml` and checked 
 | 5 Access control | `security.py`: role-based API keys (caseworker / auditor / admin), only SHA-256 hashes stored, constant-time comparison, HMAC-pseudonymised IDs in the prediction log, MLflow behind basic auth, localhost-only ports, non-root containers, secrets only in `.env` / GitHub Secrets, models serialised with skops (no pickle code execution) |
 | 6 MLOps | `.github/workflows/mlops-pipeline.yml`: triggered by new data, monthly cron or manually; retrains after **one month**, on **data drift** or on a **live performance drop**; promotion gate; registry; image build; **REST smoke test before publishing**; AWS redeploy and **smoke test of the live endpoint** (`deploy-aws.yml`); state committed back to the repo |
 | 6 Year simulation | twelve monthly data pushes, each caught by GitHub Actions, plus `simulate-year.yml` / `make simulate` for a one-command rerun |
-| 7 Cloud | AWS CDK (`infra/`): API Gateway HTTP API → Lambda container (arm64) with the AWS Lambda Web Adapter, Secrets Manager, CloudWatch Logs as the durable prediction log, alarms + dashboard, GitHub OIDC deploy role; CDK assertion tests check the security properties (`docs/aws_mapping.md`) |
+| 7 Cloud | AWS CDK (`infra/`): API Gateway HTTP API → Lambda container (arm64) with the AWS Lambda Web Adapter, SSM Parameter Store SecureString for key hashes, CloudWatch Logs as the durable prediction log, alarms + dashboard, GitHub OIDC deploy role; CDK assertion tests check the security properties (`docs/aws_mapping.md`) |
 
 ## Retraining policy (`src/fraudmlops/config.py`)
 
@@ -205,6 +207,7 @@ state/            MLflow store + registry, champion model, drift reference (writ
 - **Fairness is monitored, not mitigated.** The age FPR ratio is reported every week; reducing it (group-wise thresholds, constrained training) is out of scope.
 - **Data versioning.** Data lives in git with a SHA-256 manifest, which is enough at ~20 MB. At larger volumes the same manifest would sit in front of DVC or object storage (S3 with versioning) instead of git.
 - **Access.** API keys stand in for an identity provider (OIDC); the role model would stay the same. On Lambda, Prometheus counters are per instance and `/metrics` is not routed; CloudWatch takes that role.
+- **Cold start.** The serving image is about 1 GB (scikit-learn, pandas, MLflow), so the first request after Lambda has been idle takes about 20 s; later requests take well under a second. Provisioned concurrency would remove this but is not free.
 - **State store.** A git repository is the state store for transparency; a production system would use a hosted MLflow server with object storage.
 
 ## Use of AI tools

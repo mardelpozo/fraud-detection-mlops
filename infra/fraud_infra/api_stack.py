@@ -3,9 +3,9 @@
     client --HTTPS--> API Gateway (HTTP API, throttled, explicit routes)
                          |
                          v
-                  Lambda (container image, arm64)  --reads-->  Secrets Manager
-                  FastAPI + uvicorn behind the       (API-key hashes,
-                  AWS Lambda Web Adapter              pseudonym key)
+                  Lambda (container image, arm64)  --reads-->  SSM Parameter Store
+                  FastAPI + uvicorn behind the       SecureString (API-key
+                  AWS Lambda Web Adapter              hashes, pseudonym key)
                          |
                          v
                   CloudWatch Logs (audit lines) + alarms -> SNS
@@ -20,9 +20,13 @@ Design choices (see docs/aws_mapping.md for the reasoning):
   monitoring data is not reachable from the internet.
 - Secrets never enter the image, the template or plain environment variables; the
   function reads them at cold start with a least-privilege grant.
+- Free-tier first: SSM SecureString (standard tier, AWS-managed key) instead of
+  Secrets Manager; a lifecycle rule keeps only the last 3 images in the CDK asset
+  repository; an optional AWS Budget emails when monthly cost passes $1.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from aws_cdk import (
@@ -32,14 +36,16 @@ from aws_cdk import (
     Stack,
 )
 from aws_cdk import aws_apigatewayv2 as apigw
+from aws_cdk import aws_budgets as budgets
 from aws_cdk import aws_cloudwatch as cw
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_ecr_assets as ecr_assets
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
-from aws_cdk import aws_secretsmanager as sm
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subs
+from aws_cdk import custom_resources as cr
 from aws_cdk.aws_apigatewayv2_integrations import HttpLambdaIntegration
 from constructs import Construct
 
@@ -57,23 +63,14 @@ ROUTES = [
 ]
 
 
-class FraudApiStack(Stack):
-    def __init__(self, scope: Construct, construct_id: str, *, alarm_email: str | None = None, **kwargs) -> None:
-        super().__init__(scope, construct_id, **kwargs)
+SECRET_PARAMETER = "/fraud-api/secrets"  # SecureString written by scripts/aws_keys.py
+KEEP_IMAGES = 3                          # images kept in the CDK asset repository
 
-        # --- secrets: key hashes are filled in by scripts/aws_keys.py, never by the template
-        secret = sm.Secret(
-            self,
-            "ApiSecrets",
-            description="Fraud API: FRAUD_API_KEYS (role:sha256 list) and FRAUD_PSEUDONYM_KEY",
-            generate_secret_string=sm.SecretStringGenerator(
-                secret_string_template='{"FRAUD_API_KEYS": ""}',
-                generate_string_key="FRAUD_PSEUDONYM_KEY",
-                password_length=48,
-                exclude_punctuation=True,
-            ),
-            removal_policy=RemovalPolicy.DESTROY,
-        )
+
+class FraudApiStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, *, alarm_email: str | None = None,
+                 budget_email: str | None = None, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
 
         log_group = logs.LogGroup(
             self,
@@ -96,14 +93,52 @@ class FraudApiStack(Stack):
             timeout=Duration.seconds(29),  # API Gateway's own integration limit is 30 s
             log_group=log_group,
             environment={
-                "FRAUD_SECRET_ID": secret.secret_arn,
+                "FRAUD_SECRET_PARAM": SECRET_PARAMETER,
                 "FRAUD_PRED_LOG": "/tmp/predictions.db",  # only writable path on Lambda
                 "FRAUD_AUDIT_STDOUT": "1",  # durable prediction log = CloudWatch Logs
                 "WEB_CONCURRENCY": "1",  # one request per Lambda instance anyway
                 "AWS_LWA_READINESS_CHECK_TIMEOUT_SECONDS": "25",
             },
         )
-        secret.grant_read(fn)
+        # least privilege: read this one parameter, decrypt only through SSM
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[self.format_arn(service="ssm", resource="parameter",
+                                       resource_name=SECRET_PARAMETER.lstrip("/"))]))
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["kms:Decrypt"], resources=["*"],
+            conditions={"StringEquals": {"kms:ViaService": f"ssm.{self.region}.amazonaws.com"}}))
+
+        # --- cost: keep only the last KEEP_IMAGES images in the CDK asset repository
+        # (every retrain pushes a new ~1 GB image; ECR storage is billed per GB-month)
+        repo_name = f"cdk-hnb659fds-container-assets-{self.account}-{self.region}"
+        policy = json.dumps({"rules": [{
+            "rulePriority": 1, "description": f"keep the last {KEEP_IMAGES} images",
+            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": KEEP_IMAGES},
+            "action": {"type": "expire"}}]})
+        call = cr.AwsSdkCall(service="ECR", action="putLifecyclePolicy",
+                             parameters={"repositoryName": repo_name, "lifecyclePolicyText": policy},
+                             physical_resource_id=cr.PhysicalResourceId.of(f"{repo_name}-lifecycle"))
+        cr.AwsCustomResource(
+            self, "AssetRepoLifecycle", on_create=call, on_update=call,
+            policy=cr.AwsCustomResourcePolicy.from_statements([iam.PolicyStatement(
+                actions=["ecr:PutLifecyclePolicy"],
+                resources=[self.format_arn(service="ecr", resource="repository", resource_name=repo_name)])]),
+            install_latest_aws_sdk=False)
+
+        # --- cost alarm: email when actual or forecast monthly cost passes $1 (address from context only)
+        if budget_email:
+            budgets.CfnBudget(self, "CostBudget", budget=budgets.CfnBudget.BudgetDataProperty(
+                budget_name=f"{construct_id}-monthly", budget_type="COST", time_unit="MONTHLY",
+                budget_limit=budgets.CfnBudget.SpendProperty(amount=1, unit="USD")),
+                notifications_with_subscribers=[
+                    budgets.CfnBudget.NotificationWithSubscribersProperty(
+                        notification=budgets.CfnBudget.NotificationProperty(
+                            notification_type=kind, comparison_operator="GREATER_THAN",
+                            threshold=100, threshold_type="PERCENTAGE"),
+                        subscribers=[budgets.CfnBudget.SubscriberProperty(
+                            subscription_type="EMAIL", address=budget_email)])
+                    for kind in ("ACTUAL", "FORECASTED")])
 
         # --- edge: HTTP API with explicit routes and throttling
         api = apigw.HttpApi(
@@ -166,6 +201,6 @@ class FraudApiStack(Stack):
         )
 
         CfnOutput(self, "ApiUrl", value=api.api_endpoint, description="Base URL of the fraud-scoring API")
-        CfnOutput(self, "SecretArn", value=secret.secret_arn)
+        CfnOutput(self, "SecretParameter", value=SECRET_PARAMETER)
         CfnOutput(self, "FunctionName", value=fn.function_name)
         CfnOutput(self, "AlarmTopicArn", value=topic.topic_arn)

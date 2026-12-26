@@ -52,19 +52,28 @@ SECRET_FIELDS = ("FRAUD_API_KEYS", "FRAUD_PSEUDONYM_KEY")
 
 
 def load_cloud_secrets() -> None:
-    """On AWS the key hashes and the pseudonym key live in Secrets Manager, not in
-    the image or in plain Lambda environment variables. FRAUD_SECRET_ID names the
-    secret (a JSON object with SECRET_FIELDS); it is read once per cold start.
+    """On AWS the key hashes and the pseudonym key live in an SSM Parameter Store
+    SecureString (encrypted with the account's AWS-managed key), not in the image or
+    in plain Lambda environment variables. FRAUD_SECRET_PARAM names the parameter (a
+    JSON object with SECRET_FIELDS); it is read once per cold start. Until
+    scripts/aws_keys.py has written it, the API starts with no keys and answers 401.
     Locally and in Docker the variable is unset and the environment is used as is."""
-    secret_id = os.environ.get("FRAUD_SECRET_ID")
-    if not secret_id:
+    name = os.environ.get("FRAUD_SECRET_PARAM")
+    if not name:
         return
     import boto3  # only needed on AWS
 
-    value = json.loads(boto3.client("secretsmanager").get_secret_value(SecretId=secret_id)["SecretString"])
+    ssm = boto3.client("ssm")
+    try:
+        raw = ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+    except ssm.exceptions.ParameterNotFound:
+        logging.getLogger(__name__).warning("parameter %s not found: no API keys loaded", name)
+        return
+    value = json.loads(raw)
     for field in SECRET_FIELDS:
         if value.get(field):
             os.environ[field] = value[field]
+
 
 # ---------------------------------------------------------------- metrics
 REQS = Counter("fraud_api_requests_total", "API requests", ["endpoint", "status"])

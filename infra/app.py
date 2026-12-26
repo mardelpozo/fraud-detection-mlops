@@ -9,6 +9,7 @@ Context (cdk.json or -c key=value):
     githubRepo           owner/name allowed to deploy (default mardelpozo/fraud-detection-mlops)
     oidcProviderArn      reuse an existing GitHub OIDC provider in the account
     alarmEmail           optional address subscribed to the alarm topic
+    budgetEmail          optional address for the $1/month AWS Budget alert
 """
 import os
 
@@ -23,7 +24,8 @@ env = cdk.Environment(
 )
 tags = {"project": "fraud-detection-mlops", "module": "DLBDSMTP01"}
 
-api = FraudApiStack(app, "FraudApi", env=env, alarm_email=app.node.try_get_context("alarmEmail"))
+api = FraudApiStack(app, "FraudApi", env=env, alarm_email=app.node.try_get_context("alarmEmail"),
+                    budget_email=app.node.try_get_context("budgetEmail"))
 oidc = GithubOidcStack(
     app,
     "FraudGithubOidc",

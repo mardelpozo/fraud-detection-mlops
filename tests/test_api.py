@@ -89,25 +89,51 @@ def test_metrics_exposed(client):
     assert r.status_code == 200 and "fraud_score_bucket" in r.text
 
 
-def test_cloud_secrets_loaded_from_secrets_manager(monkeypatch):
-    """On AWS the key hashes come from Secrets Manager, not from the environment."""
-    import json
-    import sys
+def _fake_ssm(value):
     import types
+
+    class NotFound(Exception):
+        pass
+
+    class FakeClient:
+        exceptions = types.SimpleNamespace(ParameterNotFound=NotFound)
+
+        def get_parameter(self, Name, WithDecryption):
+            assert Name == "/fraud-api/secrets" and WithDecryption
+            if value is None:
+                raise NotFound()
+            return {"Parameter": {"Value": value}}
+
+    return types.SimpleNamespace(client=lambda name: FakeClient())
+
+
+def test_cloud_secrets_loaded_from_ssm_parameter(monkeypatch):
+    """On AWS the key hashes come from an SSM SecureString, not from the environment."""
+    import json
+    import os
+    import sys
 
     from fraudmlops import api
 
-    class FakeClient:
-        def get_secret_value(self, SecretId):
-            assert SecretId == "arn:test"
-            return {"SecretString": json.dumps({"FRAUD_API_KEYS": "admin:" + "a" * 64,
-                                                "FRAUD_PSEUDONYM_KEY": "k" * 48})}
-
-    monkeypatch.setitem(sys.modules, "boto3", types.SimpleNamespace(client=lambda name: FakeClient()))
-    monkeypatch.setenv("FRAUD_SECRET_ID", "arn:test")
+    value = json.dumps({"FRAUD_API_KEYS": "admin:" + "a" * 64, "FRAUD_PSEUDONYM_KEY": "k" * 48})
+    monkeypatch.setitem(sys.modules, "boto3", _fake_ssm(value))
+    monkeypatch.setenv("FRAUD_SECRET_PARAM", "/fraud-api/secrets")
     monkeypatch.delenv("FRAUD_API_KEYS", raising=False)
     monkeypatch.delenv("FRAUD_PSEUDONYM_KEY", raising=False)
     api.load_cloud_secrets()
-    import os
     assert os.environ["FRAUD_API_KEYS"] == "admin:" + "a" * 64
     assert os.environ["FRAUD_PSEUDONYM_KEY"] == "k" * 48
+
+
+def test_missing_parameter_starts_without_keys(monkeypatch):
+    """Before aws_keys.py has run, the API starts (and answers 401) instead of crashing."""
+    import os
+    import sys
+
+    from fraudmlops import api
+
+    monkeypatch.setitem(sys.modules, "boto3", _fake_ssm(None))
+    monkeypatch.setenv("FRAUD_SECRET_PARAM", "/fraud-api/secrets")
+    monkeypatch.delenv("FRAUD_API_KEYS", raising=False)
+    api.load_cloud_secrets()
+    assert "FRAUD_API_KEYS" not in os.environ

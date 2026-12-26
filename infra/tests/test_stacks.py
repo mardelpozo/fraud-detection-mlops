@@ -24,10 +24,37 @@ def test_lambda_is_arm64_container_with_secret_reference(api_template):
         "PackageType": "Image",
         "Architectures": ["arm64"],
         "Environment": {"Variables": Match.object_like({
-            "FRAUD_SECRET_ID": Match.any_value(),
+            "FRAUD_SECRET_PARAM": "/fraud-api/secrets",
             "FRAUD_AUDIT_STDOUT": "1",
         })},
     })
+
+
+def test_secrets_read_from_one_parameter_and_no_secrets_manager(api_template):
+    """Free tier: SSM SecureString, read-only on exactly one parameter."""
+    assert not api_template.find_resources("AWS::SecretsManager::Secret")
+    api_template.has_resource_properties("AWS::IAM::Policy", {"PolicyDocument": {"Statement": Match.array_with([
+        Match.object_like({"Action": "ssm:GetParameter",
+                           "Resource": {"Fn::Join": ["", Match.array_with([Match.string_like_regexp(
+                               "parameter/fraud-api/secrets")])]}}),
+        Match.object_like({"Action": "kms:Decrypt", "Condition": {"StringEquals": {
+            "kms:ViaService": "ssm.us-east-2.amazonaws.com"}}}),
+    ])}})
+
+
+def test_asset_repository_keeps_last_three_images(api_template):
+    res = api_template.find_resources("Custom::AWS")
+    assert len(res) == 1
+    create = str(next(iter(res.values()))["Properties"]["Create"])
+    assert "putLifecyclePolicy" in create and "imageCountMoreThan" in create and "countNumber" in create
+
+
+def test_budget_only_with_an_address():
+    assert not Template.from_stack(FraudApiStack(cdk.App(), "NoBudget", env=ENV)).find_resources(
+        "AWS::Budgets::Budget")
+    t = Template.from_stack(FraudApiStack(cdk.App(), "WithBudget", env=ENV, budget_email="a@example.org"))
+    t.has_resource_properties("AWS::Budgets::Budget", {"Budget": Match.object_like({
+        "BudgetLimit": {"Amount": 1, "Unit": "USD"}, "TimeUnit": "MONTHLY"})})
 
 
 def test_no_secret_values_in_lambda_environment(api_template):
