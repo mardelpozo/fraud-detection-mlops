@@ -35,12 +35,16 @@
   32,
   33,
   34,
-  35
+  35,
+  36,
+  37,
+  38,
+  39
  ],
- "last_trained_week": 35,
+ "last_trained_week": 38,
  "pending_drift_since": null,
- "champion_version": 17,
- "champion_holdout_pr_auc": 0.16841992291454216,
+ "champion_version": 18,
+ "champion_holdout_pr_auc": 0.11190392587269361,
  "events": [
   {
    "week": 0,
@@ -813,6 +817,73 @@
    "baseline_lr_pr_auc": 0.1095,
    "run_id": "be9180b949824b1eb664209dc8567387",
    "version": 17
+  },
+  {
+   "week": 36,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0035,
+   "max_feature_psi": 0.0175,
+   "live_pr_auc": 0.1032,
+   "live_recall_at_budget": 0.4262,
+   "live_recall_at_fpr5": 0.459,
+   "live_fpr_ratio_age": 2.656,
+   "champion_version": 17,
+   "perf_alert": false
+  },
+  {
+   "week": 37,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0027,
+   "max_feature_psi": 0.0226,
+   "live_pr_auc": 0.116,
+   "live_recall_at_budget": 0.3229,
+   "live_recall_at_fpr5": 0.3333,
+   "live_fpr_ratio_age": 2.507,
+   "champion_version": 17,
+   "perf_alert": false
+  },
+  {
+   "week": 38,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0022,
+   "max_feature_psi": 0.0142,
+   "live_pr_auc": 0.0941,
+   "live_recall_at_budget": 0.3059,
+   "live_recall_at_fpr5": 0.3059,
+   "live_fpr_ratio_age": 3.495,
+   "champion_version": 17,
+   "perf_alert": true
+  },
+  {
+   "week": 38,
+   "type": "retrain",
+   "trigger": "performance",
+   "promoted": true,
+   "challenger_pr_auc": 0.1119,
+   "champion_pr_auc": 0.1036,
+   "baseline_lr_pr_auc": 0.0971,
+   "run_id": "0de169c5e3ed4192ad18c82009152f11",
+   "version": 18
+  },
+  {
+   "week": 39,
+   "type": "monitor",
+   "drift": false,
+   "drifted_features": [],
+   "score_psi": 0.0015,
+   "max_feature_psi": 0.0044,
+   "live_pr_auc": 0.041,
+   "live_recall_at_budget": 0.1556,
+   "live_recall_at_fpr5": 0.1667,
+   "live_fpr_ratio_age": 3.111,
+   "champion_version": 18,
+   "perf_alert": false
   }
  ]
 }
