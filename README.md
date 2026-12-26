@@ -166,6 +166,14 @@ Rule: the simplest candidate whose paired difference to the best has a CI contai
 
 The drift trigger fired in 31 of 48 weeks, almost every week of the real months. The EDA explains why: BAF's velocity features move with the calendar (PSI above 1 between months), yet a frozen model does not lose performance on those months (H2). PSI on raw inputs alarms on change that does not matter to the model.
 
+### The same year on GitHub Actions
+
+The twelve monthly releases were pushed to this repository one at a time ([runs](https://github.com/mardelpozo/fraud-detection-mlops/actions/workflows/mlops-pipeline.yml)). Every push ran the pipeline, rebuilt and smoke-tested the container, redeployed to AWS through the OIDC role and smoke-tested the live endpoint: 12 of 12 runs green. The result matches the local run exactly: the same 19 retrains in the same weeks (15 drift, 2 schedule, 2 performance), no quarantined batch, final model v20.
+
+![Pipeline runs on GitHub Actions](docs/figures/actions_pipeline_runs.png)
+
+![One monthly run: pipeline, container smoke test, AWS deploy](docs/figures/actions_run_graph.png)
+
 ### Which retraining policy is worth it? (`make experiment`, 5 seeds)
 
 Each seed draws a new subsample, weekly split and injection; the year is replayed in memory with the pipeline's own rules. Mean weekly PR-AUC with a 95 % t-interval across seeds:
