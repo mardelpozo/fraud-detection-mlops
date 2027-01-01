@@ -1,24 +1,7 @@
 {
- "processed": [
-  44,
-  45,
-  46,
-  47
- ],
- "model_changed": true,
+ "processed": [],
+ "model_changed": false,
  "champion_version": 20,
- "retrains": [
-  {
-   "week": 45,
-   "type": "retrain",
-   "trigger": "schedule",
-   "promoted": true,
-   "challenger_pr_auc": 0.1674,
-   "champion_pr_auc": 0.166,
-   "baseline_lr_pr_auc": 0.105,
-   "run_id": "d1f50aa985dd4d3c8085a9e1f9aa2bee",
-   "version": 20
-  }
- ],
+ "retrains": [],
  "quarantined": []
 }
